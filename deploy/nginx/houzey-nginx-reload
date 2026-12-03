@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+
+[ "${RENEWED_LINEAGE:-}" = /etc/letsencrypt/live/houzey.mazaoyako.co.ke ] || exit 0
+[ -L /etc/nginx/sites-enabled/houzey.mazaoyako.co.ke ] || exit 0
+nginx -t
+systemctl reload nginx

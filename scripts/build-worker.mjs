@@ -33,3 +33,15 @@ await build({
     },
   }],
 });
+
+await build({
+  stdin: {
+    contents: "export { generateRequestDetails, generateVAPIDKeys } from 'web-push';",
+    resolveDir: process.cwd(),
+  },
+  outfile: 'dist/server/push-transport.cjs',
+  platform: 'node',
+  target: 'node22',
+  format: 'cjs',
+  bundle: true,
+});

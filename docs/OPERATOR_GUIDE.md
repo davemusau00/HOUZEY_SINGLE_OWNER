@@ -4,6 +4,19 @@ Version 0.9 · Property operations and books. See the [finance and operations ha
 
 Use Today for portfolio work and Property books to prepare or review a reporting month. The **Help** button opens the Help Center. The **Search** button finds books and their supporting records. Both are in the desk header. On a narrow screen they appear as a help icon and a magnifying glass.
 
+On a phone, use **Today**, **Properties**, **Payments**, and **Queue** in the bottom bar. **More** opens the rest of your workspace, including **Property settings** and **Login accounts** when you have access. On desktop, use the sidebar. You can also open **Property settings** from an authorized property overview. Select a property, then open **PayBill channels**, **Integrations**, **Billing policy**, or **Property access**.
+
+Tenants use the same sign-in address. Once you activate their tenancy access, they land in **Tenant portal**. **Rent** shows their balance and payment instructions and links to **Report a payment** and **Request a repair**. **History** shows receipts and notices. **Statements** and **Help** are also available from the tenant's phone menu.
+
+## Production onboarding
+
+1. Activate the owner and sign in at `https://houzey.mazaoyako.co.ke`. Follow the [production owner setup](ACCOUNT_ACCESS.md#set-up-the-production-owner).
+2. In **Properties → Add property**, enter the approved property details. Open **Manage units and tenancies**. Enter the actual units and leases, or use the register CSV preview and review any errors before importing. Check lease dates, rents and collection references against the owner's records.
+3. Invite the independent finance reviewer through **Login accounts** and grant **Finance** under **Property settings → Property access**. In **PayBill channels**, submit each confirmed channel with its receiving account, legal holder and payment reference rules. Have the reviewer approve the proposals under **Destination changes**. Select one receiving account for both channels only when both settle there.
+4. Complete **Rent setup** and select **Open first book** for the agreed reporting month. For existing balances, use **First-month opening balances** to stage the verified arrears, credit, deposits and cash from the day before the new period. Have the reviewer compare the source and approve the opening before issuing bills. When each channel settles to a distinct account, use **Use separate receiving accounts** and reconcile one statement per account. See the [finance handoff](FINANCE_RELEASE.md#first-month-and-approved-opening).
+5. Invite tenants through **Login accounts**, then make the exact tenancy grant in **Property settings → Property access**. Share activation or property invitation links privately. Ask the first tenant to confirm their instructions, balance and available documents from a phone. Repeat for the other PayBill channel where applicable.
+6. Keep using receiving statements to verify payments and allocate them to the intended tenancy. A tenant payment enquiry stays pending until Finance verifies the receiving transaction. Use **Messages → Tenant notices** for in-app notices. **Property settings → Integrations** shows SMS disabled and the current manual or BUNI onboarding status for each approved channel.
+
 ## 1. Set up and work in Properties
 
 1. Sign in. In **Properties**, choose **Add property** and enter its name, short code, manager and owner. You can add the account labels and management reference later in **Rent setup**.
@@ -112,8 +125,8 @@ The [implementation and maintenance notes](HELP_SYSTEM.md) cover the state model
 2. From the property detail, choose **Check units** for a property visit or **Manage units and tenancies** to open the register. If the property already has issued books, select **Import filed register** to retain tenancy IDs used on receipts and statements.
 3. In **Tenants**, record names or aliases, verified contact references, effective dates, language, monthly rent and collection references. Select an existing tenancy to add a renewal or record a move-out. The end date is exclusive. For a move-out, confirm key handover and ask Finance to complete the balance review from **Work queue**.
 4. Open the first book from the property detail or use **Start next month** from an approved book. In the new book, stage from the live register or a reviewed CSV. Compare draft amounts and eligible tenancies. Refresh or archive the draft before issue if changes are needed.
-5. In **Settings**, draft the role for the recipient’s HOUZEY account ID. Verify the exact tenancy or caretaker units. Select **Create invitation link** and share it privately with the intended account. The signed-in recipient accepts it within 24 hours. You can also activate a verified account directly. Use the separate reviewer control for independent agency approval.
-6. In **Settings**, record operator-approved payment instructions in English and Kiswahili. Confirm a tenant sees their own reference with those instructions in **Balance**.
+5. In **Property settings → Property access**, draft the role for the recipient’s HOUZEY account ID. Verify the exact tenancy or caretaker units. Select **Create invitation link** and share it privately with the intended account. The signed-in recipient accepts it within 24 hours. You can also activate a verified account directly. Use the separate reviewer control for independent agency approval.
+6. In **Property settings**, record operator-approved payment instructions in English and Kiswahili. Confirm a tenant sees their own reference with those instructions in **Rent**.
 
 ### Check units during a property visit
 
@@ -131,6 +144,10 @@ The [implementation and maintenance notes](HELP_SYSTEM.md) cover the state model
 5. If work creates an expense, use **Owner accounting → Add an expense** and link the repair. The authorised reviewer approves or returns it. Capture the supplier’s actual debit in the bank statement using the same reference and amount.
 
 ## 11. Track team messages and tenant notices
+
+To receive browser alerts for new team messages and tenant notices, open **Notifications → Push notification settings** and choose **Turn on for this device**. Allow the browser prompt. On iPhone or iPad, add HOUZEY to your Home Screen and open the installed app before enabling push. Each device needs its own permission. Use the same settings to turn push off for that device.
+
+Push alerts contain a generic message. Open the alert to read the message or notice in your signed-in workspace. Signing out stops push on that browser. Open the Notifications bell to read alerts whenever browser push is unavailable.
 
 - In **Messages → Team inbox**, choose a property and start a thread with one person or the team. A recipient follows their bell alert, reads the thread and replies. The field workspace has the same property conversation under **Messages**.
 - In **Messages → Tenant notices**, choose an exact tenancy and language. Draft the rent reminder, inspection notice or custom message. Review the saved text before choosing **Deliver to tenant portal**.

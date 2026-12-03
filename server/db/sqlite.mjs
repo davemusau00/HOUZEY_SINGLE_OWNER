@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 
 const migrations = ['0000_pilot_books.sql', '0001_pilot_help.sql', '0002_properties.sql', '0003_operations.sql', '0004_owner_operations.sql',
-  '0005_finance_documents.sql', '0006_account_access.sql'];
+  '0005_finance_documents.sql', '0006_account_access.sql', '0007_message_push.sql'];
 
 export function openLocalDatabase(filename = ':memory:') {
   const connection = new DatabaseSync(filename);

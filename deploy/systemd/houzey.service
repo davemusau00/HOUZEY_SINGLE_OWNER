@@ -1,0 +1,24 @@
+[Unit]
+Description=HOUZEY production web application
+After=network.target
+ConditionPathIsDirectory=/opt/houzey/current
+
+[Service]
+Type=simple
+User=houzey
+Group=houzey
+WorkingDirectory=/opt/houzey/current
+EnvironmentFile=/etc/houzey/houzey.env
+ExecStart=/opt/houzey/runtime/node/bin/node /opt/houzey/current/scripts/start.mjs
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/houzey
+
+[Install]
+WantedBy=multi-user.target

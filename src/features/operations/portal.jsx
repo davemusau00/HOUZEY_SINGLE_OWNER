@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrearsDesk } from './arrears.jsx';
-import { Button, Tag } from '../../components.jsx';
+import { Button, Icon, Tag } from '../../components.jsx';
 import { covers, roles, todayInKenya, unitName } from '../../../shared/operations.mjs';
 import { dayLabel, kes, periodLabel } from '../../lib/format.mjs';
 import { useFieldDrafts } from '../../lib/field-drafts.js';
@@ -11,9 +11,11 @@ import { MoneyMetrics, Panel, Reveal, Table } from './forms.jsx';
 import { Repairs } from './maintenance.jsx';
 import { ReceiptActions, tenantStatement } from '../documents.jsx';
 import { downloadCSV } from '../../lib/download.mjs';
+import './tenant-navigation.css';
 
 const swahili = {
   'Tenant': 'Mpangaji', 'Owner': 'Mmiliki', 'Delegated owner': 'Mwakilishi wa mmiliki', 'Caretaker': 'Msimamizi wa jengo',
+  'Tenant portal': 'Tovuti ya mpangaji', 'Rent': 'Kodi', 'Report a payment': 'Ripoti malipo',
   'Balance': 'Salio', 'History': 'Historia', 'Help': 'Msaada', 'Overview': 'Muhtasari', 'Statements': 'Taarifa', 'Activity': 'Shughuli',
   'Today': 'Leo', 'Units': 'Vyumba', 'Repairs': 'Matengenezo', 'Messages': 'Ujumbe', 'Expenses': 'Gharama', 'Checklists': 'Orodha za ukaguzi',
   'Meter readings': 'Usomaji wa mita',
@@ -71,7 +73,31 @@ function Tabs({ tabs, active, change, t }) {
   )}</nav>;
 }
 
-function Tenant({ model, tab, send, busy, target, t, locale, print }) {
+const tenantSections = [
+  ['Balance', 'Rent', 'wallet'],
+  ['History', 'History', 'receipt'],
+  ['Statements', 'Statements', 'document'],
+  ['Help', 'Help', 'help'],
+];
+
+function TenantTabs({ active, change, t, mobile }) {
+  const buttons = withIcons => tenantSections.map(([id, label, icon]) =>
+    <button type="button" key={id} className={id === active ? 'active' : undefined}
+      aria-current={id === active ? 'page' : undefined} onClick={() => change(id)}>
+      {withIcons && <Icon name={icon} />}
+      <span>{t(label)}</span>
+    </button>);
+  return <>
+    <nav className={'tabs ops-portal-tabs' + (mobile ? ' ops-tenant-tabs--with-bottom-nav' : '')} aria-label={t('Tenant portal')}>
+      {buttons(false)}
+    </nav>
+    {mobile && <nav className="pilot-bottom-nav ops-tenant-bottom-nav" aria-label={t('Tenant portal')}>
+      {buttons(true)}
+    </nav>}
+  </>;
+}
+
+function Tenant({ model, tab, send, busy, target, t, locale, print, change }) {
   const [copied, setCopied] = useState(false);
   const lease = model.tenancies[0];
   const term = lease?.terms.find(term => covers(term, todayInKenya())) ?? lease?.terms.at(-1);
@@ -122,6 +148,10 @@ function Tenant({ model, tab, send, busy, target, t, locale, print }) {
   return <div className="stack">
     <Panel title={t('Rent and payments')} subtitle={position ? periodLabel(position.period) + ' · ' + t(position.source === 'closed' ? 'Approved close' : 'Verified activity') : undefined}>
       <MoneyMetrics values={[[t('Verified amount due'), position?.due], [t('Deposit held'), position?.deposit], [t('Credit held'), position?.credit]]} />
+      <div className="inline ops-tenant-actions">
+        <Button icon="receipt" onClick={() => change('Help', 'new-payment')}>{t('Report a payment')}</Button>
+        <Button icon="wrench" onClick={() => change('Help', 'new-repair')}>{t('Request a repair')}</Button>
+      </div>
     </Panel>
     <Panel title={t('Payment instructions')}>
       {destination ? <div className="ops-destination">
@@ -166,28 +196,37 @@ function Owner({ model, tab, t, print }) {
   </Panel>;
 }
 
-export function Portal({ model, busy, send, target, tab: selected, go, print }) {
+export function Portal({ model, busy, send, target, tab: selected, go, print, tenantMobileNav = false }) {
   const { role } = model;
+  const title = useRef(null);
   const [locale, setLocale] = useState(() => {
     try { return localStorage.getItem('houzey.locale.' + model.subject + '.' + model.id) ?? model.tenancies[0]?.locale ?? 'en'; }
     catch { return model.tenancies[0]?.locale ?? 'en'; }
   });
   const t = value => locale === 'sw' ? swahili[value] ?? value : value;
-  const tabs = role === 'tenant' ? ['Balance', 'History', 'Statements', 'Help'] : role === 'caretaker' ? ['Today', 'Units', 'Repairs', 'Expenses', 'Messages'] : ['Overview', 'Statements', 'Activity'];
+  const tabs = role === 'tenant' ? tenantSections.map(([id]) => id)
+    : role === 'caretaker' ? ['Today', 'Units', 'Repairs', 'Expenses', 'Messages'] : ['Overview', 'Statements', 'Activity'];
   const targetTab = target && (role === 'tenant' ? model.deliveries.some(row => row.id === target) ? 'History' : 'Help'
     : role === 'caretaker' && (model.threads.some(row => row.id === target) ? 'Messages' : model.expenseRequests.some(row => row.id === target) ? 'Expenses' : 'Repairs'));
   const tab = tabs.includes(selected) ? selected : targetTab || tabs[0];
   const change = (tab, target) => go({ view: 'portal', scope: model.id, tab, target }, { keepStatus: true });
+  const changeTenantTab = next => {
+    change(next);
+    title.current?.scrollIntoView({ block: 'start' });
+    title.current?.focus({ preventScroll: true });
+  };
   return <div className="stack" lang={locale}>
     <header className="pilot-book-head">
-      <div><p className="pilot-kicker">{t(roles[role])}</p><h1>{model.property}</h1></div>
+      <div><p className="pilot-kicker">{t(role === 'tenant' ? 'Tenant portal' : roles[role])}</p>
+        <h1 ref={title} tabIndex={role === 'tenant' ? -1 : undefined}>{model.property}</h1></div>
       <label className="pilot-field"><span>Language / Lugha</span><select value={locale} onChange={event => {
         const next = event.target.value; setLocale(next);
         try { localStorage.setItem('houzey.locale.' + model.subject + '.' + model.id, next); } catch {}
       }}><option value="en">English</option><option value="sw">Kiswahili</option></select></label>
     </header>
-    <Tabs tabs={tabs} active={tab} change={change} t={t} />
-    {role === 'tenant' ? <Tenant model={model} tab={tab} busy={busy} send={send} target={target} t={t} locale={locale}
+    {role === 'tenant' ? <TenantTabs active={tab} change={changeTenantTab} t={t} mobile={tenantMobileNav} />
+      : <Tabs tabs={tabs} active={tab} change={change} t={t} />}
+    {role === 'tenant' ? <Tenant model={model} tab={tab} busy={busy} send={send} target={target} t={t} locale={locale} change={change}
       print={modelToPrint => print({ ...modelToPrint, property: model.property })} />
       : role === 'caretaker' ? <Caretaker model={model} tab={tab} busy={busy} send={send} target={target} t={t} change={change} go={go} />
         : <Owner model={model} tab={tab} t={t} print={modelToPrint => print({ ...modelToPrint, property: model.property })} />}

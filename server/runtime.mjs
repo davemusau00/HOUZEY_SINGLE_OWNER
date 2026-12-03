@@ -18,9 +18,9 @@ export function sitesIdentity(headers) {
   return { id, name };
 }
 
-export async function applicationFetch(request, db, serveAssets, { identity = null, phone = false } = {}) {
+export async function applicationFetch(request, db, serveAssets, { identity = null, phone = false, pushEnabled = false } = {}) {
   const url = new URL(request.url);
-  if (apiRoute(url.pathname) !== null) return apiRequest(request, db, identity);
+  if (apiRoute(url.pathname) !== null) return apiRequest(request, db, identity, { pushEnabled });
   if (url.pathname === '/demo' || url.pathname === '/demo/') {
     return Response.redirect(new URL('/', url), 308);
   }
@@ -37,6 +37,7 @@ export async function applicationFetch(request, db, serveAssets, { identity = nu
       await db.prepare('select id from erp_finance_alert limit 1').first();
       await db.prepare('select id from erp_record_file limit 1').first();
       if (phone) await db.prepare('select subject from erp_login_account limit 1').first();
+      if (phone && pushEnabled) await db.prepare('select alert_id from erp_push_job limit 1').first();
       return Response.json({ status: 'ready' }, { headers: healthHeaders });
     } catch {
       return Response.json({ status: 'unavailable' }, { status: 503, headers: healthHeaders });

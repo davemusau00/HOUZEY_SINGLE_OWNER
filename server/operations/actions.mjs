@@ -7,6 +7,7 @@ import { applyUnitCheck } from './census.mjs';
 import { applyChecklist } from './checklists.mjs';
 import { applyExpenseRequest } from './expense-requests.mjs';
 import { applyCollection, reportedChannel, verifiedChannel } from './collections.mjs';
+import { applyKcbOnboarding, kcbOnboardingAction } from './integrations.mjs';
 import { applyMeterReading } from './meters.mjs';
 import { applyBillingPolicy } from './billing-policy.mjs';
 import { applyArrears } from './arrears.mjs';
@@ -239,6 +240,8 @@ export async function applyOperation(db, ctx, action, input, at) {
     case 'collection-propose':
     case 'collection-review':
       return applyCollection(ctx, action, input, at, emit);
+    case kcbOnboardingAction:
+      return applyKcbOnboarding(ctx, input, at);
     case 'repair-create': {
       allowed(member, [...walkRoles, 'tenant', 'caretaker']);
       const ownUnit = member.role === 'tenant' ? tenancyUnits(ctx)[0] : input.unit;

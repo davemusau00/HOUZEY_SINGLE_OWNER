@@ -231,8 +231,9 @@ export function AccessSettings({ model, send, busy, go }) {
   </div>;
 }
 
-export function Notifications({ items, close, open }) {
+export function Notifications({ items, close, open, pushSettings }) {
   return <Modal title="Notifications" icon="bell" drawer onClose={close}>
+    {pushSettings && <div className="inline"><Button icon="settings" onClick={pushSettings}>Push notification settings</Button></div>}
     {items.length ? <div className="pilot-help-list">{items.map(item => <button type="button" className="pilot-help-option" onClick={() => open(item)} key={item.id}>
       <Icon name={item.read ? 'check' : 'bell'} size={17} /><span><strong>{item.title}</strong><small>{item.property} · {dayLabel(item.at)}</small></span>
       {!item.read && <span className="ops-unread" aria-label="Unread" />}

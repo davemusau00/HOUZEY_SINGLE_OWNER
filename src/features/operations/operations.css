@@ -45,13 +45,6 @@ button.ops-chart-line:hover { border-color: #d1e0d0; }
 .ops-chart-debit > span { background: #9b5741; }
 .ops-portal-tabs { flex-wrap: wrap; }
 .pilot-print-sheet .pilot-metrics { display: grid; gap: 6px; }
-@media (max-width: 850px) {
-  .workspace-nav { flex-wrap: nowrap; overflow-x: auto; }
-  .ops-nav-group { display: flex; align-items: center; margin-bottom: 0; gap: 4px; flex-shrink: 0; }
-  .ops-nav-group + .ops-nav-group { border-inline-start: 1px solid var(--line); padding-inline-start: 4px; }
-  .ops-nav-group > span { display: none; }
-  .ops-nav-group button { white-space: nowrap; }
-}
 @media (max-width: 610px) {
   .ops-inbox { display: block; }
   .ops-inbox.has-thread .ops-thread-list, .ops-thread-empty { display: none; }

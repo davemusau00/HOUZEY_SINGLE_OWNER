@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { learningStatus, orientation } from '../shared/help-content.mjs';
+import { staffRoles } from '../shared/operations.mjs';
 import { flushSync } from 'react-dom';
 import { Brand, Button, Icon, Modal } from './components.jsx';
 import BookView from './features/books/BookView.jsx';
@@ -12,24 +13,20 @@ import { Notifications } from './features/operations/communications.jsx';
 import { Panel } from './features/operations/forms.jsx';
 import { PortfolioPage, portfolioViews } from './features/operations/portfolio.jsx';
 import { UnifiedQueue } from './features/work-queue.jsx';
+import { WorkspaceNavigation } from './features/workspace-navigation.jsx';
 import { request, sendJSON } from './lib/api.mjs';
 import { useOnline, useResource } from './lib/useResource.js';
 import { pruneFieldDrafts } from './lib/field-drafts.js';
+import { messageNotificationId, messageNotificationRoute, unsubscribeDevicePush } from './lib/message-notifications.mjs';
 import SignIn, { PasswordField } from './features/auth/SignIn.jsx';
 import Accounts, { SessionList } from './features/auth/Accounts.jsx';
+import MessagePushSettings from './features/auth/MessagePushSettings.jsx';
 import { CommandForm, Reveal } from './features/operations/forms.jsx';
 import './features/books/books.css';
 import './features/books/help.css';
 import './features/operations/operations.css';
 import './features/auth/auth.css';
 
-const navigation = [
-  ['Workspace', [['today', 'Today', 'overview'], ['queue', 'Work queue', 'checklist'], ['properties', 'Properties', 'buildings'], ['tenants', 'Tenants', 'users']]],
-  ['Finance', [['books', 'Property books', 'calendar'], ['billing', 'Billing', 'receipt'], ['payments', 'Payments', 'wallet'],
-    ['owner-finance', 'Owner accounting', 'bank'], ['reports', 'Reports', 'chart']]],
-  ['Operations', [['checklists', 'Checklists', 'checklist'], ['readings', 'Meter readings', 'document'], ['repairs', 'Repairs', 'wrench'],
-    ['documents', 'Documents', 'folder'], ['messages', 'Messages', 'message'], ['settings', 'Settings', 'settings']]],
-];
 const views = ['books', 'queue', 'add', 'invite', 'accounts', ...portfolioViews, ...operationalViews];
 const bookPath = id => '/books/' + encodeURIComponent(id);
 const propertyPath = id => '/properties/' + encodeURIComponent(id);
@@ -37,6 +34,8 @@ const operationsPath = id => propertyPath(id) + '/operations';
 
 function locationRoute() {
   const params = new URLSearchParams(window.location.search);
+  const notice = messageNotificationId(params.get('notice'));
+  if (notice) return { view: 'today', notice };
   if (params.get('book')) return { view: 'book', id: params.get('book'), section: params.get('section'), target: params.get('target') };
   if (params.get('property')) return { view: params.get('edit') === '1' ? 'edit' : 'property', id: params.get('property') };
   const view = params.get('view');
@@ -80,27 +79,7 @@ function routeURL({ view, id, scope, period, target, tab, section, owner }) {
   return params.size ? '/?' + params : '/';
 }
 
-function WorkspaceNav({ view, workspace, go, busy }) {
-  if (!workspace) return <div />;
-  const active = view === 'book' ? 'books' : ['property', 'edit', 'add', 'units', 'census'].includes(view) ? 'properties'
-    : ['reconciliation', 'deposits'].includes(view) ? 'payments' : view;
-  const portal = operationalProperties(workspace, 'portal').length > 0;
-  const canSee = key => !operationalViews.includes(key) || operationalProperties(workspace, key).length > 0;
-  const groups = [...(workspace.staff ? navigation : []), ...(workspace.accountsAdmin ? [['Access', [['accounts', 'Login accounts', 'users']]]] : [])];
-  const fieldChecklists = !workspace.staff && operationalProperties(workspace, 'checklists').length > 0;
-  const display = portal ? [...groups, ['Portals', [['portal', 'Property portal', 'users'],
-    ...(fieldChecklists ? [['checklists', 'Checklists', 'checklist'], ['readings', 'Meter readings', 'document']] : [])]]] : groups;
-  return <nav className="workspace-nav" aria-label="Workspace">
-    {display.map(([label, items]) => {
-      const visible = items.filter(([key]) => canSee(key));
-      return visible.length > 0 && <div className="ops-nav-group" key={label}><span>{label}</span>
-        {visible.map(([key, name, icon]) => <button type="button" key={key} aria-current={active === key ? 'page' : undefined}
-          disabled={busy} onClick={() => go({ view: key })}><Icon name={icon} size={18} />{name}</button>)}</div>;
-    })}
-  </nav>;
-}
-
-function AccountPanel({ account, install, signOut, sessionEnded }) {
+function AccountPanel({ account, install, signOut, sessionEnded, openPushSettings }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [sessionsOpen, setSessionsOpen] = useState(false);
@@ -113,6 +92,7 @@ function AccountPanel({ account, install, signOut, sessionEnded }) {
       catch { setNotice('Select the account ID to copy it.'); }
     }}>Copy account ID</Button>
     {account.mode === 'phone' && <>
+      <Button className="pilot-copy" icon="bell" onClick={openPushSettings}>Push notifications on this device</Button>
       <Reveal label="Change password">
         <CommandForm label="Save new password" busy={busy} run={async input => {
           setBusy(true);
@@ -196,6 +176,7 @@ export default function App() {
   }
   async function signOut() {
     await sendJSON('/auth/logout', {});
+    void unsubscribeDevicePush().catch(() => {});
     sessionEnded('You are signed out.');
   }
 
@@ -226,6 +207,7 @@ function Workspace({ account, signOut, sessionEnded }) {
   const inFlight = useRef(false);
   const helpButton = useRef(null);
   const errorPanel = useRef(null);
+  const mainContent = useRef(null);
 
   const desk = useResource(account ? '/workspace' : null, workspaceRevision + revision, { retain: true });
   const workspace = desk.value;
@@ -233,6 +215,9 @@ function Workspace({ account, signOut, sessionEnded }) {
   const staffRoute = portalOnly && operationalProperties(workspace, 'portal').length > 0 ? { view: 'portal' } :
     portalOnly && workspace.accountsAdmin ? { view: 'accounts' } : route;
   const canCreate = account.mode !== 'phone' || account.authority === 'owner';
+  const tenantMobileNav = staffRoute.view === 'portal' && !workspace?.staff && !workspace?.accountsAdmin &&
+    workspace?.properties.length > 0 && workspace.properties.every(row => row.role === 'tenant');
+  const bottomNav = workspace && (workspace.staff || workspace.accountsAdmin || operationalProperties(workspace, 'portal').length > 0);
   const isPortfolio = portfolioViews.includes(staffRoute.view);
   const operationProperties = operationalProperties(workspace, staffRoute.view);
   const picked = staffRoute.scope ? operationProperties.find(row => row.id === staffRoute.scope) : operationProperties[0];
@@ -245,6 +230,16 @@ function Workspace({ account, signOut, sessionEnded }) {
   const intro = learningStatus(progress, orientation);
   const book = route.view === 'book' ? page.value : null;
   const error = failure || page.error || operation.error || desk.error;
+
+  useEffect(() => {
+    if (!route.notice || !workspace || desk.loading || desk.error) return;
+    const destination = messageNotificationRoute(route.notice, workspace);
+    const next = destination ?? { view: 'today' };
+    window.history.replaceState(null, '', routeURL(next));
+    setRoute(next);
+    setStatus(destination ? '' : 'This notification is unavailable for your account. Open Notifications to see your current alerts.');
+    setDialog(null);
+  }, [route.notice, workspace, desk.loading, desk.error]);
 
   useEffect(() => {
     const ready = event => { event.preventDefault(); setInstallPrompt(event); };
@@ -298,6 +293,10 @@ function Workspace({ account, signOut, sessionEnded }) {
     const frame = requestAnimationFrame(() => {
       if (focus.procedure) setDialog({ kind: 'help', view: 'procedures', record: focus.procedure });
       else if (focus.section) showSection(focus.section, focus.record);
+      else if (focus.main) {
+        mainContent.current?.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
       else helpButton.current?.focus();
       setFocus(null);
     });
@@ -313,6 +312,17 @@ function Workspace({ account, signOut, sessionEnded }) {
     setDialog(null);
     setFocus(target);
     setDocumentToPrint(null);
+  }
+
+  function navigateWorkspace(view) {
+    const selectedProperty = staffRoute.scope ?? book?.propertyId ??
+      (['property', 'edit'].includes(route.view) ? route.id : null) ??
+      (operationalViews.includes(staffRoute.view) ? portalModel?.id : null);
+    const available = operationalViews.includes(view) ? operationalProperties(workspace, view) :
+      portfolioViews.includes(view) ? workspace.properties.filter(property => staffRoles.includes(property.role)) : [];
+    const scope = available.some(property => property.id === selectedProperty) ? selectedProperty : null;
+    setProfileOpen(false);
+    go({ view, scope }, { target: { main: true } });
   }
 
   const refresh = () => {
@@ -331,6 +341,7 @@ function Workspace({ account, signOut, sessionEnded }) {
   const openProperty = id => go({ view: 'property', id });
   const help = (id, section) => setDialog({ kind: 'help', id, section });
   const closeDialog = () => setDialog(null);
+  const openPushSettings = () => setDialog({ kind: 'push-settings' });
   const orientationDialog = () => setDialog({ kind: 'orientation' });
 
   async function saveLearning(item, action, position) {
@@ -339,7 +350,7 @@ function Workspace({ account, signOut, sessionEnded }) {
     return saved;
   }
 
-  async function submit(path, input, complete, method = 'POST', { key, onError } = {}) {
+  async function submit(path, input, complete, method = 'POST', { key, onError, retryInput = input } = {}) {
     if (inFlight.current) return false;
     if (!navigator.onLine) {
       setFailure(new Error('You’re offline. Reconnect before sending changes.'));
@@ -349,7 +360,7 @@ function Workspace({ account, signOut, sessionEnded }) {
     setBusy(true);
     setStatus('');
     setFailure(null);
-    const signature = method + path + JSON.stringify(input);
+    const signature = method + path + JSON.stringify(retryInput);
     const sourceURL = location.href;
     if (!key && pending.current?.signature !== signature) pending.current = { signature, key: crypto.randomUUID() };
     try {
@@ -397,12 +408,20 @@ function Workspace({ account, signOut, sessionEnded }) {
 
   const sendOperation = (action, input, options) => submitOperation(
     portalModel.id, options?.version ?? portalModel.version, action, input, undefined, options);
+  const saveKcbOnboarding = ({ currentPassword, ...input }) => {
+    const command = { version: portalModel.version, ...input };
+    return submit(propertyPath(portalModel.id) + '/integrations/kcb-buni', { ...command, currentPassword }, result => {
+      setStatus(result.summary);
+      setRevision(value => value + 1);
+    }, 'POST', { retryInput: command });
+  };
   const print = model => {
     flushSync(() => setDocumentToPrint(model));
     window.print();
   };
   const operationPage = <OperationsPage route={staffRoute} model={portalModel} properties={operationProperties} go={go}
-    openBook={openBook} send={sendOperation} busy={busy} print={print} help={help} />;
+    openBook={openBook} send={sendOperation} saveKcbOnboarding={saveKcbOnboarding} busy={busy} print={print} help={help}
+    canCreate={canCreate} tenantMobileNav={tenantMobileNav} />;
   const openAlert = item => {
     if (item.accountReset) {
       go({ view: 'accounts', target: item.target });
@@ -461,10 +480,12 @@ function Workspace({ account, signOut, sessionEnded }) {
       </div>}
     </div></header>
 
-    <main className="pilot-layout" id="pilot-main">
-      {account ? <WorkspaceNav view={staffRoute.view} workspace={workspace} go={go} busy={busy} /> : <div />}
-      <div className="pilot-main stack">
-        {profileOpen && account && <AccountPanel account={account} signOut={signOut} sessionEnded={sessionEnded} install={installPrompt && (async () => {
+    <main className={'pilot-layout' + (bottomNav ? ' pilot-layout--bottom-nav' : '')} id="pilot-main">
+      <WorkspaceNavigation view={staffRoute.view} workspace={workspace} canCreate={canCreate} navigate={navigateWorkspace}
+        busy={busy} tenantMobileNav={tenantMobileNav} moreOpen={dialog?.kind === 'navigation'}
+        openMore={() => setDialog({ kind: 'navigation' })} closeMore={closeDialog} />
+      <div className="pilot-main stack" tabIndex={-1} ref={mainContent}>
+        {profileOpen && account && <AccountPanel account={account} signOut={signOut} sessionEnded={sessionEnded} openPushSettings={openPushSettings} install={installPrompt && (async () => {
           try { await installPrompt.prompt(); } finally { setInstallPrompt(null); }
         })} />}
         {!online && <p className="pilot-info" role="status">You’re offline. Displayed records may be out of date. Reconnect before sending changes.</p>}
@@ -501,6 +522,8 @@ function Workspace({ account, signOut, sessionEnded }) {
         {page.value && route.view === 'property' &&
           <PropertyView property={page.value} busy={busy} openBook={openBook} help={help}
             startEditing={() => go({ view: 'edit', id: route.id })}
+            openSettings={operationalProperties(workspace, 'settings').some(prop => prop.id === route.id)
+              ? () => go({ view: 'settings', scope: route.id }, { target: { main: true } }) : null}
             manage={operationalProperties(workspace, 'units').some(prop => prop.id === route.id)
               ? () => go({ view: 'units', scope: route.id }) : null}
             checkUnits={operationalProperties(workspace, 'census').some(prop => prop.id === route.id)
@@ -516,6 +539,10 @@ function Workspace({ account, signOut, sessionEnded }) {
         {staffRoute.view === 'today' && workspace?.staff && !tour && (learning.value || savedProgress.length > 0) &&
           !intro?.completed && (!intro?.snoozedUntil || Date.parse(intro.snoozedUntil) <= Date.now()) &&
           <GettingStarted start={orientationDialog} postpone={() => saveLearning(orientation, 'postpone', intro?.position ?? 0)} status={intro} />}
+        {staffRoute.view === 'today' && workspace?.staff && canCreate && workspace.properties.length === 0 && !tour &&
+          <Panel title="Register your first property"
+            subtitle="Property settings and tenant access are available after you save a property."
+            action={<Button tone="primary" icon="plus" onClick={() => navigateWorkspace('add')}>Add property</Button>} />}
         {isPortfolio && page.value && !(portalOnly && staffRoute.view === 'today') && <PortfolioPage view={staffRoute.view} model={page.value} scope={staffRoute.scope} owner={staffRoute.owner}
           change={changeFilters} go={go} openBook={openBook} workspace={workspace} openTask={openTask} print={print}>
           {['payments', 'owner-finance'].includes(staffRoute.view) && operationPage}
@@ -541,7 +568,12 @@ function Workspace({ account, signOut, sessionEnded }) {
     {dialog?.kind === 'help' && <HelpCenter initial={dialog} close={closeDialog} book={book} progress={progress} recommend={recommend} save={saveLearning}
       jump={section => { closeDialog(); setFocus({ section }); }} onTour={selected => { setTour(selected); closeDialog(); }} onOrientation={orientationDialog}
       learningError={learning.error} retry={() => setLearningRevision(value => value + 1)} />}
-    {dialog?.kind === 'alerts' && <Notifications items={workspace?.alerts ?? []} close={closeDialog} open={openAlert} />}
+    {dialog?.kind === 'alerts' && <Notifications items={workspace?.alerts ?? []} close={closeDialog} open={openAlert}
+      pushSettings={account.mode === 'phone' ? openPushSettings : undefined} />}
+    {dialog?.kind === 'push-settings' && <Modal title="Message push notifications" icon="bell" onClose={closeDialog}
+      subtitle="Get an alert on this device when you receive a team message or tenant notice. Message contents stay inside HOUZEY.">
+      <MessagePushSettings />
+    </Modal>}
     {dialog?.kind === 'quick' && <Modal title="Quick actions" icon="plus" onClose={closeDialog}>
       <div className="stack-tight">{quick.filter(row => row[2]).map(([label, next]) => <Button key={label} onClick={() => go(next)} endIcon="chevronRight">{label}</Button>)}</div>
     </Modal>}

@@ -3,6 +3,7 @@ import { PilotError, requireInput } from '../books/inputs.mjs';
 import { readableBooks } from '../books/repository.mjs';
 import { reviewQueue, taskKey } from '../review-queue.mjs';
 import { all, one } from '../db/queries.mjs';
+import { activeActor, actorValues } from '../auth/store.mjs';
 import { censusReviewRoles, moneyRoles, portalRoles, staffRoles, teamRoles, unitName, walkRoles } from '../../shared/operations.mjs';
 import { accessibleProperties, canReadThread, emptyOperations, propertyContext, team, tenancyUnits, visibleRepair } from './access.mjs';
 import { applyOperation } from './actions.mjs';
@@ -10,6 +11,8 @@ import { visibleUnitChecks } from './census.mjs';
 import { checklistTasks, checklistView } from './checklists.mjs';
 import { expenseRequests } from './expense-requests.mjs';
 import { collectionView } from './collections.mjs';
+import { integrationView, kcbOnboardingAction } from './integrations.mjs';
+import { pushOutboxWrite } from '../push/store.mjs';
 import { meterTasks, meterView } from './meters.mjs';
 import { billingView } from './billing-policy.mjs';
 import { financeAlerts } from './finance-alerts.mjs';
@@ -26,7 +29,7 @@ const messageView = (thread, subject) => ({
 });
 const alertsFor = ({ data, member }) => data.alerts.filter(row => row.subject === member.subject).map(({ subject, ...row }) => row);
 
-export async function operationView(db, id, subject) {
+export async function operationView(db, id, subject, { showIntegrations = false } = {}) {
   const ctx = await propertyContext(db, id, subject);
   const { role, scope } = ctx.member;
   const { config, data } = ctx;
@@ -67,6 +70,7 @@ export async function operationView(db, id, subject) {
   if (arrears) view.arrears = arrears;
   view.files = files;
   if (role === 'operator') view.grants = data.grants.map(({ invitation, ...row }) => ({ ...row, inviteExpiresAt: invitation?.expiresAt }));
+  if (showIntegrations && ctx.owner.subject === subject) view.integrations = integrationView(ctx);
   if (['operator', 'manager'].includes(role)) {
     const [file, imports] = await Promise.all([filedRegister(db, id), recentRegisterImports(db, ctx)]);
     view.registerImports = imports;
@@ -104,7 +108,14 @@ async function ensureState(db, ctx) {
   }
 }
 
-export async function updateOperations(db, id, subject, action, body, key) {
+const pushMessageActions = new Set(['thread-create', 'thread-reply', 'notice-send']);
+
+export async function updateOperations(db, id, subject, action, body, key, { actor, pushEnabled = false } = {}) {
+  const changesIntegration = action === kcbOnboardingAction;
+  if (changesIntegration) {
+    requireInput(actor?.authority === 'owner' && actor.id === subject && actor.scope === subject,
+      'Use the verified owner settings to change this integration.', 403);
+  }
   const accepting = action === 'grant-accept';
   const ctx = await propertyContext(db, id, subject, accepting);
   const { input = {} } = body;
@@ -121,17 +132,23 @@ export async function updateOperations(db, id, subject, action, body, key) {
   if (existing) return replay(existing);
   requireInput(version === ctx.version, 'The property changed. Refresh, review the update and try again.', 409);
   const at = new Date().toISOString();
+  const priorAlerts = ctx.data.alerts.length;
   const { summary, target = null, writes = [], bookVersion } = await applyOperation(db, ctx, action, input, at);
+  const newMessages = pushEnabled && pushMessageActions.has(action) ? ctx.data.alerts.slice(0, ctx.data.alerts.length - priorAlerts) : [];
   const json = JSON.stringify(ctx.data);
   requireInput(new TextEncoder().encode(json).length <= 1_500_000, 'This property has reached its operations storage limit.', 409);
   await ensureState(db, ctx);
   const next = version + 1;
   const statements = [
     db.prepare('insert into erp_operations_event(property_id,revision,actor,action,client_key,fingerprint,event_at,summary,target) select property_id,?,?,?,?,?,?,?,? from erp_operations where property_id=? and version=?' +
-      (bookVersion ? ' and ' + latestIssuedVersion + '=?' : ''))
+      (bookVersion ? ' and ' + latestIssuedVersion + '=?' : '') + (changesIntegration ? ' and ' + activeActor : ''))
       .bind(next, subject, action, key, fingerprint, at, summary, target, id, version,
-        ...(bookVersion ? [id, bookVersion.period, bookVersion.id + ':' + bookVersion.revision] : [])),
+        ...(bookVersion ? [id, bookVersion.period, bookVersion.id + ':' + bookVersion.revision] : []),
+        ...(changesIntegration ? actorValues(actor) : [])),
     ...writes,
+    ...(newMessages.length ? [pushOutboxWrite(db, {
+      property: id, next, previous: version, actor: subject, key, fingerprint, at, alerts: newMessages,
+    })] : []),
     db.prepare('update erp_operations set version=?, data_json=? where property_id=? and version=? and exists (select 1 from erp_operations_event where property_id=? and revision=? and actor=? and client_key=?)')
       .bind(next, json, id, version, id, next, subject, key),
   ];

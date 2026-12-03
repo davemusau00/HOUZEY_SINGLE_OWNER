@@ -1,0 +1,73 @@
+.pilot-bottom-nav { display: none; }
+
+.workspace-more-menu { display: grid; gap: 16px; }
+.workspace-more-menu section { display: grid; gap: 4px; }
+.workspace-more-menu h3 { font-size: .85rem; color: var(--muted); margin: 0 0 2px; }
+.workspace-more-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  text-align: start;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.workspace-more-menu button:hover,
+.workspace-more-menu button[aria-current="page"] { background: #e8f0e3; color: var(--forest); }
+
+@media screen and (max-width: 820px) {
+  .workspace-nav { display: none; }
+  .pilot-top { padding-block-start: env(safe-area-inset-top, 0px); }
+  .pilot-app .pilot-top-inner,
+  .pilot-app .pilot-layout {
+    padding-left: max(clamp(16px, 4vw, 48px), env(safe-area-inset-left, 0px));
+    padding-right: max(clamp(16px, 4vw, 48px), env(safe-area-inset-right, 0px));
+  }
+  .pilot-layout.pilot-layout--bottom-nav { padding-block-end: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  html:has(.pilot-layout--bottom-nav) { scroll-padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  .pilot-bottom-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 15;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 3px;
+    min-height: calc(66px + env(safe-area-inset-bottom, 0px));
+    padding: 5px max(8px, env(safe-area-inset-right, 0px)) calc(5px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    background: var(--surface);
+    border-block-start: 1px solid var(--line);
+    box-shadow: 0 -3px 15px #18382d0a;
+  }
+  .pilot-bottom-nav button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 44px;
+    min-width: 0;
+    padding: 4px 2px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    font-size: .75rem;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .pilot-bottom-nav button[aria-current="page"],
+  .pilot-bottom-nav button[data-section-active] {
+    background: #e8f0e3;
+    border-color: #d5e4d3;
+    color: var(--forest);
+    font-weight: 780;
+  }
+}
+
+@media print {
+  .pilot-layout dialog { display: none !important; }
+}

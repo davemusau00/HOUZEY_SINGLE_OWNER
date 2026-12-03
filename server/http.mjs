@@ -54,7 +54,7 @@ export async function readJSON(request, origin, byteLimit = maxBody) {
 
 const json = (data, status = 200) => Response.json(data, { status, headers: privateHeaders });
 
-export async function apiRequest(request, db, identity) {
+export async function apiRequest(request, db, identity, { pushEnabled = false } = {}) {
   const url = new URL(request.url);
   try {
     const route = apiRoute(url.pathname);
@@ -128,7 +128,7 @@ export async function apiRequest(request, db, identity) {
     if (operations) {
       const [, id, action] = operations;
       if (!action && request.method === 'GET') {
-        const model = await operationView(db, id, subject);
+        const model = await operationView(db, id, subject, { showIntegrations: phone && identity.authority === 'owner' });
         if (phone && model.role === 'operator' && identity.authority === 'owner') {
           model.loginAccounts = (await accountDirectory(db, identity)).filter(row => row.id !== subject && row.status !== 'suspended')
             .map(({ id, name, phone, status }) => ({ id, name, phone, status }));
@@ -149,7 +149,9 @@ export async function apiRequest(request, db, identity) {
           requireInput(account, 'Choose an available login account from your workspace.', 422);
           body.input.name = account.name;
         }
-        return json(await updateOperations(db, id, subject, action, body, clientKey(request.headers.get('idempotency-key'))));
+        return json(await updateOperations(db, id, subject, action, body, clientKey(request.headers.get('idempotency-key')), {
+          pushEnabled: phone && pushEnabled,
+        }));
       }
     }
     if (route === '/work-queue/seen' && request.method === 'POST') return json(await markQueueSeen(db, subject, await readJSON(request, url.origin)));

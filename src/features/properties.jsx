@@ -105,7 +105,7 @@ function UnitRegister({ register, open }) {
   </section>;
 }
 
-export function PropertyView({ property, openBook, openFirst, startEditing, busy, help, manage, checkUnits }) {
+export function PropertyView({ property, openBook, openFirst, startEditing, busy, help, manage, checkUnits, openSettings }) {
   const { config, books, register } = property;
   const first = !books.length && property.role === 'owner';
   const readyForRent = Boolean(config.mandate && config.bankAlias && config.paybillAlias);
@@ -113,6 +113,7 @@ export function PropertyView({ property, openBook, openFirst, startEditing, busy
     <header className="pilot-book-head">
       <div><p className="pilot-kicker">{config.propertyCode} · {operatorName(config.mode)}</p><h1>{config.property}</h1><p>{config.operator} · {config.owner}</p></div>
       <div className="inline">{manage && <Button tone="primary" icon="buildings" onClick={manage}>Manage units and tenancies</Button>}
+        {openSettings && <Button icon="settings" onClick={openSettings} disabled={busy}>Property settings</Button>}
         {checkUnits && <Button icon="checklist" onClick={checkUnits}>Check units</Button>}
         <Tag tone="blue">{property.role === 'owner' ? 'Property operator' : property.role === 'maker' ? 'Finance preparer' : 'Finance reviewer'}</Tag></div>
     </header>

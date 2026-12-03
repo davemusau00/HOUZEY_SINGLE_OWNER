@@ -10,6 +10,7 @@ const accountState = { active: 'Active', invited: 'Invited', suspended: 'Suspend
 const dateTime = value => new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
 const auditLabels = {
+  'push-enabled': 'Message push enabled', 'push-disabled': 'Message push disabled',
   'account-invited': 'Account invited', 'activation-replaced': 'Activation link replaced', 'account-activated': 'Account activated',
   'reset-approved': 'Password reset approved', 'reset-declined': 'Password reset declined or cancelled', 'password-reset': 'Password reset completed',
   'password-changed': 'Password changed', 'sessions-revoked': 'All sessions signed out', 'change-phone': 'Phone number changed',

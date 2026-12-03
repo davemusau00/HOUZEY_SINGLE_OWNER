@@ -1,8 +1,8 @@
-# HOUZEY ERP v0.9.1
+# HOUZEY ERP v0.9.4
 
 HOUZEY is a property operations and finance workspace for Kenyan residential agencies and owner-operators. Staff run tenancies, repairs, communications and monthly books. Tenants, owners, delegated owners and caretakers sign in to property-scoped portals. The same API serves local SQLite and the hosted D1 database.
 
-[Phone accounts and deployment](docs/ACCOUNT_ACCESS.md) · [Usability review](docs/USABILITY_REVIEW.md) · [Finance and operations handoff](docs/FINANCE_RELEASE.md) · [Operator guide](docs/OPERATOR_GUIDE.md)
+[Production deployment](docs/PRODUCTION_DEPLOYMENT.md) · [Phone accounts and recovery](docs/ACCOUNT_ACCESS.md) · [Usability review](docs/USABILITY_REVIEW.md) · [Finance and operations handoff](docs/FINANCE_RELEASE.md) · [Operator guide](docs/OPERATOR_GUIDE.md)
 
 ## Start the packaged build
 
@@ -58,4 +58,4 @@ The [owner-operator build notes](docs/OWNER_OPERATOR_BUILD.md) track the v1 impl
 
 The source, migration journal, compiled Worker and standalone server are included. The private Site’s Worker retains the hosting platform’s identity. For direct phone sign-in, use the standalone Node server behind your HTTPS reverse proxy. Follow the [phone account runbook](docs/ACCOUNT_ACCESS.md) and the [engineering guide](docs/IMPLEMENTATION.md) for setup, scope, backups and recovery.
 
-The current release supports manual bank reconciliation and in-app notices. Live KCB feeds and external SMS require approved provider access, configuration and acceptance. See the [coverage and operating limits](docs/WORKFLOW_COVERAGE.md).
+The production launch supports manual bank reconciliation and in-app notices. The owner's **Settings → Integrations** shows the status of SMS and each approved PayBill channel. Live KCB feeds and external SMS require approved provider access and verification. See the [production onboarding guide](docs/OPERATOR_GUIDE.md#production-onboarding).

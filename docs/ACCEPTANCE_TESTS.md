@@ -1,6 +1,27 @@
 # Acceptance tests and production release gates
 
-All cases below are proposed requirements, **not executed tests**. Link actual automated test paths, commit, environment, run date and evidence to each ID. Use anonymized seed fixtures; run bank, printer and SMS tests with authorized live accounts/devices separately. P0 = release blocker; P1 = required before full operational sign-off, can be staged with explicit client acceptance and no misleading UI.
+The matrix remains the requirements inventory. Cases are unexecuted unless the release evidence below says otherwise. Link automated test paths, source base, environment, run date and evidence to each ID. Use anonymized seed fixtures; run bank, printer and SMS tests with authorized live accounts/devices separately. P0 = release blocker; P1 = required before full operational sign-off, can be staged with explicit client acceptance and no misleading UI.
+
+## Release evidence — 0.9.4
+
+- Local automated validation on 3 December 2026 passed `npm run verify`: 49 tests, the production build and compiled smoke check. `npm audit --audit-level=low` reported zero vulnerabilities. Source base: `ff65f99f2b19b22434db31434e8bf260b090a9fc`; runtime archive SHA-256: `8432a5a273aea6f3f54722c136595bf634b28ab7edbaf312f0cbde0415e91bf7`.
+- `ALERT-05` was exercised in private staging with Edge and Windows Push Notification Services: an opted-in browser received a real team-message notification; its body was generic and did not expose message text. Turning push off unsubscribed the browser, and staging ended with zero subscriptions and queued push jobs. Production enrollment is per device and remains optional; the owner has not yet enabled it on a production device.
+- The production snapshot restored to an isolated database and the candidate migration advanced it from schema version 7 to 8 while retaining 3 accounts, 1 active owner and 1 property. After deployment, production reported SQLite `quick_check=ok`, zero foreign-key issues, schema version 8 and the same account/property counts. This is migration and cutover evidence for `OPS-02`; it does not complete the broader `OPS-01` restore acceptance for balances, evidence files and login.
+- `OPS-04` release health evidence: production service active, public `/ready` HTTP 200, push key loaded as a systemd credential, no startup warning that push was unavailable, and no change to the Houzey Nginx site configuration. All 26 preexisting containers and 15 Docker networks remained present. The full `OPS-04` recovery/retry scenario remains pending.
+- All other acceptance cases remain open unless their own test evidence is recorded. Tenant, owner and operator participation, actual KCB onboarding, SMS, printers, and production-device push opt-in remain outstanding where applicable.
+
+## Manual-first production launch scope
+
+The owner approved production HTTPS, individually invited tenants and use of real property and finance records in manual mode. The owner enters the records after activation. Use the [deployment runbook](PRODUCTION_DEPLOYMENT.md) and [production onboarding guide](OPERATOR_GUIDE.md#production-onboarding).
+
+| Deferred capability | Acceptance treatment for this launch |
+|---|---|
+| Privileged MFA | Defer the MFA portions of `AUTH-01` and `OPS-03`. Keep phone/password sign-in, individual invite and grant checks, session expiry and revocation, reviewed recovery and authorization in scope. |
+| Automated and off-site backups | Defer the off-site recovery program. Record `OPS-01` evidence as pending for production until an encrypted restore verifies real balances, evidence files and access. Same-VPS snapshots can support a release rollback. |
+| External SMS | Defer SMS delivery, provider callbacks and retries (`ALERT-02`, external portions of `ALERT-03/04/07`). Check in-app alerts and tenant notices in the current release. |
+| KCB BUNI automation | Defer `PAY-02/03` and the callback/replay portions of `PAY-04/16` until KCB supplies the approved contract and test access. Verify both channels, statement import and duplicate protection in manual mode. Verify each channel separately before enabling automation. |
+
+Keep these deferrals visible in release evidence. Record separately any scenarios exercised against the production deployment and any that still need owner, tenant, printer or provider participation.
 
 | ID | Priority | Scenario and pass condition |
 |---|---|---|
@@ -85,7 +106,7 @@ All cases below are proposed requirements, **not executed tests**. Link actual a
 ## Release gate sequence
 
 1. Repository baseline and requirements mapped; no destructive rewrite without review.
-2. Manual-first launch: P0 finance, identity, registry, documents, in-app/SMS and PWA tests pass; both channels configurable; actual statements reviewed; if bank API pending, clearly label manual-only and obtain client sign-off. Do not claim live KCB integration.
+2. Manual-first launch: validate the in-scope finance, identity, registry, documents, in-app alerts and PWA workflow. Confirm the two channels are independently configurable. The owner reviews actual receiving statements and approved openings when preparing the first property and month. Record deferred acceptance against the manual-first launch scope above.
 3. Live automation gate: PAY-02/03 and representative real dual-channel matches, duplicate/reversal/outage checks passed with bank-approved access. Enable per-channel flags individually.
 4. Complete v1 operational gate: P1 caretaker, utility, tenant maintenance, push where supported, help and reporting accepted; verify real printers, actual devices and SMS delivery evidence. Optional features may be explicitly excluded only with recorded scope approval.
 5. Customer success gate: opening balances signed, training completed, independent two-month close, agreed support/handover and privacy requirements. Capture anonymized baseline and outcomes only with permission.

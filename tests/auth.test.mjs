@@ -95,6 +95,77 @@ test('phone sign-in preserves owner and tenancy identity while excluding unauthe
   } finally { db.close(); }
 });
 
+test('only a reauthenticated owner can record BUNI onboarding for an approved channel', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'houzey-integrations-'));
+  const filename = join(folder, 'workspace.sqlite');
+  let db = openLocalDatabase(filename);
+  try {
+    const owner = await ownerAccount(db);
+    const { json: { id: property } } = await call(db, '/properties', { cookie: owner, body: config, status: 201 });
+    const path = '/properties/' + property;
+    const settings = cookie => call(db, path + '/operations', { cookie }).then(row => row.json);
+    const write = (body, options = {}) => call(db, path + '/integrations/kcb-buni', { cookie: owner, body, ...options });
+
+    const initial = await settings(owner);
+    assert.deepEqual(initial.integrations.sms, { status: 'disabled', providers: [] });
+    assert.deepEqual(initial.integrations.kcb.channels, []);
+    const person = await invite(db, owner, 'Finance Operator', '0700000002');
+    await activate(db, person.token);
+    const finance = (await login(db, '0700000002', memberPassword)).cookie;
+    const grant = await op(db, property, 'draft-grant', { role: 'finance', subject: person.subject }, owner);
+    await op(db, property, 'grant-activate', { id: grant.target }, owner);
+
+    async function addChannel(label, paybill, account) {
+      const { target } = await op(db, property, 'collection-propose', { change: 'publish', label, paybill, account,
+        referenceMode: 'lease', accountLabel: 'Receiving account', holder: 'Verified account holder', accountHint: '…0001',
+        reason: 'Confirmed bank statement' }, owner);
+      assert.equal((await settings(owner)).integrations.kcb.channels.some(row => row.label === label), false);
+      await op(db, property, 'collection-review', { id: target, decision: 'approved', note: 'Verified instructions' }, finance);
+    }
+    await addChannel('First PayBill', '100001', 'new');
+    await addChannel('Second PayBill', '100002', (await settings(owner)).collection.accounts[0].id);
+    const before = await settings(owner);
+    const [first, second] = before.integrations.kcb.channels;
+    assert.equal(first.mode, 'manual');
+    assert.equal(second.mode, 'manual');
+    assert.equal((await settings(finance)).integrations, undefined);
+
+    const change = { version: before.version, channelId: first.id, mode: 'pending', currentPassword: ownerPassword };
+    await write(change, { cookie: undefined, status: 401 });
+    await write(change, { cookie: finance, status: 403 });
+    await write(change, { status: 403, headers: { origin: 'https://another-site.example' } });
+    await write({ ...change, currentPassword: memberPassword }, { status: 403 });
+    await write({ ...change, channelId: crypto.randomUUID() }, { status: 404 });
+    await write({ ...change, mode: 'live' }, { status: 422 });
+    await write({ ...change, endpoint: 'https://unapproved.example' }, { status: 422 });
+    const internal = await apiRequest(new Request(origin + '/api/v1' + path + '/operations/kcb-onboarding', {
+      method: 'POST', headers: { origin, 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+      body: JSON.stringify({ version: before.version, input: { channelId: first.id, mode: 'pending' } }),
+    }), db, { id: 'owner-identity' });
+    assert.equal(internal.status, 403);
+
+    const headers = { 'idempotency-key': crypto.randomUUID() };
+    const saved = await write(change, { headers });
+    assert.deepEqual((await write(change, { headers })).json, saved.json);
+    await write({ ...change, channelId: second.id }, { headers, status: 409 });
+    await write({ ...change, channelId: second.id }, { status: 409 });
+    const events = await db.prepare("select revision, actor, target, summary from erp_operations_event where action='kcb-onboarding'").all();
+    assert.deepEqual(events.results.map(row => ({ ...row })), [{ revision: saved.json.version, actor: 'owner-identity', target: first.id,
+      summary: 'BUNI onboarding marked pending for First PayBill' }]);
+
+    db.close();
+    db = openLocalDatabase(filename);
+    const after = await settings(owner);
+    assert.deepEqual(after.collection, before.collection);
+    assert.deepEqual(after.integrations.kcb.channels.map(({ mode }) => mode), ['pending', 'manual']);
+    assert.match(after.integrations.kcb.channels[0].updatedAt, /^\d{4}-\d{2}-\d{2}T/);
+    const reset = await write({ ...change, version: after.version, mode: 'manual' });
+    assert.equal(reset.json.target, first.id);
+    assert.deepEqual((await settings(owner)).integrations.kcb.channels.map(({ mode }) => mode), ['manual', 'manual']);
+    await call(db, '/integrations/kcb-buni/callback', { body: {}, cookie: owner, status: 404 });
+  } finally { db.close(); rmSync(folder, { recursive: true, force: true }); }
+});
+
 test('requests alert only eligible administrators and a single approved link changes the password and revokes all sessions', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'houzey-auth-'));
   const filename = join(folder, 'workspace.sqlite');

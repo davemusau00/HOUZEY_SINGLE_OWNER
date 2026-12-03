@@ -7,6 +7,7 @@ import { checklistRoles } from '../../../shared/checklists.mjs';
 import { meterRoles } from '../../../shared/meters.mjs';
 import { AccessSettings, Enquiries, Messages } from './communications.jsx';
 import { CollectionSettings } from './collections.jsx';
+import { IntegrationSettings } from './integrations.jsx';
 import { BillingSettings } from './billing.jsx';
 import { ArrearsDesk } from './arrears.jsx';
 import { Expenses, SpendingRequests } from './expenses.jsx';
@@ -37,23 +38,61 @@ const guideFor = { units: 'manage-tenancies', census: 'check-units', tenants: 'm
 export const operationalViews = Object.keys(allowed).filter(view => !['payments', 'owner-finance'].includes(view));
 export const operationalProperties = (workspace, view) => (workspace?.properties ?? []).filter(row => allowed[view]?.includes(row.role));
 
-export default function OperationsPage({ route, model, properties, go, openBook, send, busy, print, help }) {
+function focusOperationTarget(target, block = 'nearest') {
+  const element = document.getElementById(target);
+  if (!element) return;
+  const disclosure = element.closest('details');
+  if (disclosure) disclosure.open = true;
+  element.scrollIntoView({ block });
+  (element.querySelector(':scope > summary') ?? element).focus({ preventScroll: true });
+}
+
+function PropertySettings({ model, target, go, send, saveKcbOnboarding, busy, help }) {
+  const sections = [
+    ['settings-paybill', 'PayBill channels', 'bank'],
+    ...(model.integrations ? [['pilot-ops-integrations', 'Integrations', 'settings']] : []),
+    ['billing-policy', 'Billing policy', 'receipt'],
+    ...(model.role === 'operator' ? [['settings-access', 'Property access', 'users']] : []),
+  ];
+  const props = { model, send, busy, target, help };
+  return <>
+    <nav className="inline" aria-label="Settings sections">
+      {sections.map(([id, label, icon]) => <Button key={id} icon={icon} disabled={busy}
+        aria-current={target === id ? 'location' : undefined} onClick={() => {
+          if (target === id) focusOperationTarget(id, 'start');
+          else go({ view: 'settings', scope: model.id, target: id }, { keepStatus: true });
+        }}>{label}</Button>)}
+    </nav>
+    <div id="settings-paybill" tabIndex={-1}><CollectionSettings {...props} /></div>
+    {model.integrations && <IntegrationSettings model={model.integrations} save={saveKcbOnboarding} busy={busy} help={help} />}
+    <BillingSettings {...props} />
+    {model.role === 'operator' && <div id="settings-access" tabIndex={-1}><AccessSettings {...props} go={go} /></div>}
+  </>;
+}
+
+export default function OperationsPage({
+  route, model, properties, go, openBook, send, saveKcbOnboarding, busy, print, help, canCreate, tenantMobileNav,
+}) {
   const { view, target } = route;
   const targetReady = view !== 'census' || target === 'new-unit-check' || model?.census?.some(check => check.id === target);
   useEffect(() => {
     if (!model || !target || !targetReady) return;
-    const frame = requestAnimationFrame(() => {
-      const element = document.getElementById(target);
-      if (!element) return;
-      const disclosure = element.closest('details');
-      if (disclosure) disclosure.open = true;
-      element.scrollIntoView({ block: 'nearest' });
-      (element.querySelector('summary') ?? element).focus({ preventScroll: true });
-    });
+    const frame = requestAnimationFrame(() => focusOperationTarget(target, view === 'settings' ? 'start' : 'nearest'));
     return () => cancelAnimationFrame(frame);
   }, [model?.id, view, target, route.tab, targetReady]);
   if (properties.length === 0) {
     if (view === 'payments' || view === 'owner-finance') return null;
+    if (view === 'settings') return <div className="stack">
+      <header className="pilot-book-head"><h1>Property settings</h1></header>
+      {canCreate && !route.scope
+        ? <Panel title="Add your first property">
+          <p className="muted">Add a property to set up PayBill channels, billing policy and tenant access.</p>
+          <Button className="pilot-copy" tone="primary" icon="plus" onClick={() => go({ view: 'add' })}>Add property</Button>
+        </Panel>
+        : <Panel title="Property settings unavailable">
+          <p className="muted">Ask the property operator for access to manage this property's settings.</p>
+        </Panel>}
+    </div>;
     return <Panel title={view === 'portal' ? 'Property portal' : 'Property workspace'}>
       <p className="muted">This account has no matching property access. Ask the property operator to activate the relevant access.</p>
     </Panel>;
@@ -63,6 +102,7 @@ export default function OperationsPage({ route, model, properties, go, openBook,
   const financial = view === 'payments' || view === 'owner-finance';
   const props = { model, target, send, busy, go, openBook, help };
   return <div className="stack" id={'pilot-ops-' + view} tabIndex={-1}>
+    {view === 'settings' && <header className="pilot-book-head"><h1>Property settings</h1></header>}
     {!financial && <div className="ops-filter-bar">
       <PropertyPicker properties={properties} selected={model?.id ?? selected} choose={scope => go({ view, scope })} />
       {model && view !== 'portal' && <Tag tone="blue" dot={false}>{roles[model.role]}</Tag>}
@@ -71,8 +111,12 @@ export default function OperationsPage({ route, model, properties, go, openBook,
       choose={scope => go({ ...route, scope, target: null })} />}
     {content && guideFor[view] && <Button className="pilot-copy" tone="ghost" icon="help"
       onClick={() => help(guideFor[view], 'ops-' + view)}>{view === 'census' ? 'Help with unit checks' : 'Open workflow guide'}</Button>}
-    {!content && route.scope && !properties.some(row => row.id === route.scope) &&
-      <p className="muted">This property workspace is unavailable to your account.</p>}
+    {!content && route.scope && !properties.some(row => row.id === route.scope) && <div className="stack-tight">
+      <p className="muted">This property workspace is unavailable to your account.</p>
+      {view === 'settings' && <Button className="pilot-copy" icon="settings" onClick={() => go({ view, scope: selected })}>
+        Open settings for {properties.find(row => row.id === selected)?.name}
+      </Button>}
+    </div>}
     {content && view === 'units' && <Units {...props} />}
     {content && view === 'census' && <Census key={model.id} {...props} />}
     {content && view === 'checklists' && <Checklists key={model.id} {...props} />}
@@ -80,9 +124,9 @@ export default function OperationsPage({ route, model, properties, go, openBook,
     {content && view === 'tenants' && <Tenancies {...props} />}
     {content && view === 'repairs' && <Repairs {...props} />}
     {content && view === 'messages' && <Messages key={model.id + ':' + (model.deliveries.some(row => row.id === target) ? 'notices' : 'inbox')} {...props} />}
-    {content && view === 'settings' && <><CollectionSettings {...props} /><BillingSettings {...props} />{model.role === 'operator' && <AccessSettings {...props} />}</>}
+    {content && view === 'settings' && <PropertySettings {...props} saveKcbOnboarding={saveKcbOnboarding} />}
     {content && view === 'payments' && <><Enquiries {...props} /><ArrearsDesk {...props} /></>}
     {content && view === 'owner-finance' && <><SpendingRequests {...props} /><Expenses {...props} /></>}
-    {content && view === 'portal' && <Portal key={model.id} {...props} tab={route.tab} print={print} />}
+    {content && view === 'portal' && <Portal key={model.id} {...props} tab={route.tab} print={print} tenantMobileNav={tenantMobileNav} />}
   </div>;
 }

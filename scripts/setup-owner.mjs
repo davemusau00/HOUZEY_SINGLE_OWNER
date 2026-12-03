@@ -1,3 +1,5 @@
+import { createInterface } from 'node:readline/promises';
+import { stdin, stdout } from 'node:process';
 import { localDatabase, nodeOptions } from '../server/node.mjs';
 import { ownerSubjects, provision, renewUnclaimedOwner } from '../server/auth/store.mjs';
 import { PilotError, requireInput } from '../server/books/inputs.mjs';
@@ -14,6 +16,19 @@ function commandLine(args) {
   return options;
 }
 
+async function ownerInputs(args) {
+  if (args.length !== 1 || args[0] !== '--interactive') return commandLine(args);
+  requireInput(stdin.isTTY && stdout.isTTY, 'Open a private interactive terminal to provision the owner.');
+  const terminal = createInterface({ input: stdin, output: stdout });
+  try {
+    const name = await terminal.question('Owner name: ');
+    const phone = await terminal.question('Owner Kenyan mobile number: ');
+    return { '--name': name.trim(), '--phone': phone.trim() };
+  } finally {
+    terminal.close();
+  }
+}
+
 const db = localDatabase(nodeOptions(8788));
 try {
   const args = process.argv.slice(2);
@@ -24,7 +39,7 @@ try {
     let invite;
     if (args.length === 1 && args[0] === '--replace-invitation') invite = await renewUnclaimedOwner(db);
     else {
-      const input = commandLine(args);
+      const input = await ownerInputs(args);
       const subject = input['--subject'] ?? (owners.length === 1 ? owners[0].subject : crypto.randomUUID());
       requireInput(!owners.length || owners.some(row => row.subject === subject),
         'Choose the correct existing owner using --list-existing and --subject.');
@@ -39,6 +54,6 @@ try {
   }
 } catch (error) {
   console.error(error instanceof PilotError ? error.message : 'Unable to create the workspace owner.');
-  console.error('Use npm run setup:owner -- --phone 07XXXXXXXX --name "Workspace owner"');
+  console.error('Use npm run setup:owner -- --interactive, or supply --phone and --name.');
   process.exitCode = 1;
 } finally { db.close(); }

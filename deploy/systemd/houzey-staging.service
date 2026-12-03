@@ -1,0 +1,24 @@
+[Unit]
+Description=HOUZEY private staging web application
+After=network.target
+ConditionPathIsDirectory=/opt/houzey-staging/current
+
+[Service]
+Type=simple
+User=houzey-staging
+Group=houzey-staging
+WorkingDirectory=/opt/houzey-staging/current
+EnvironmentFile=/etc/houzey-staging/houzey.env
+ExecStart=/opt/houzey/runtime/node/bin/node /opt/houzey-staging/current/scripts/start.mjs
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/houzey-staging
+
+[Install]
+WantedBy=multi-user.target

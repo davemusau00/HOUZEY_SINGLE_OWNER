@@ -16,7 +16,7 @@ export async function accountAdminView(db, actor, at) {
   return { accounts, requests, legacy, audit };
 }
 
-async function reauthenticate(db, actor, password) {
+export async function reauthenticate(db, actor, password) {
   requireInput(administrators.includes(actor.authority), 'Only the workspace owner and technical administrators can take this action.', 403);
   const row = await one(db, "select verifier from erp_login_account where subject=? and auth_version=? and status='active'", actor.id, actor.version);
   requireInput(row && await verifyPassword(password, row.verifier), 'Confirm your own current password to continue.', 403);

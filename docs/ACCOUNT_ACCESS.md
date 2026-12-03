@@ -18,11 +18,38 @@ Open the link with the intended owner, set a password and sign in. The setup com
 
 For an existing database, the command preserves the original subject if it finds one owner. If it finds several historical owners, run `npm run setup:owner -- --list-existing` and choose the correct subject with `--subject`. Confirm the exact owner before enrollment. This edition has one credential workspace owner. Other legal owners can hold read-scoped owner portal grants.
 
+### Set up the production owner
+
+From the repository root, run the [owner setup script](../deploy/setup-production-owner.ps1) in a private PowerShell terminal. It uses your usual `.ssh\id_ed25519` key. Pass `-KeyPath` if your production SSH key has a different path.
+
+```powershell
+.\deploy\setup-production-owner.ps1
+```
+
+The script keeps the activation link on screen until you press Enter. If you lose the link or it expires before the owner activates, run `.\deploy\setup-production-owner.ps1 -ReplaceInvitation`. The replacement invalidates the previous link.
+
+#### Set up directly on the VPS
+
+Use the existing SSH key to open a private interactive session on `38.247.142.209`. When running through an SSH command, allocate a terminal with `ssh -t`. Run the setup script as the Houzey service user. The command uses the production database and HTTPS origin from the [deployment layout](PRODUCTION_DEPLOYMENT.md#server-layout).
+
+```sh
+sudo -u houzey env HOUZEY_LOCAL_PORT=4188 \
+  HOUZEY_LOCAL_DB=/var/lib/houzey/pilot.sqlite \
+  HOUZEY_PUBLIC_ORIGIN=https://houzey.mazaoyako.co.ke \
+  /opt/houzey/runtime/node/bin/node \
+  /opt/houzey/current/scripts/setup-owner.mjs --interactive
+```
+
+1. Enter the owner's display name and verified Kenyan mobile number at the prompts. Open the printed HTTPS activation link with the owner, or give it to the owner privately. The link expires after 24 hours and can be used once. Keep it out of shared terminals, tickets and release logs.
+2. The owner opens the link, chooses a password of at least 15 characters and signs in with their mobile number. If the link has expired and the account has never activated, repeat the command with `--replace-invitation` in place of `--interactive`. A replacement invalidates the original link. After activation, use the reviewed password recovery process below.
+3. Invite a separate trusted finance user for independent review of PayBill instructions and opening balances. Set their property role to **Finance** after creating the property. A technical administrator can handle owner password recovery if the owner appoints one.
+4. Follow [Production onboarding](OPERATOR_GUIDE.md#production-onboarding) to enter the property and financial records, check the two receiving channels and invite tenants. Each tenant signs in with their own password and receives a grant only for the intended tenancy.
+
 ## Invite, assign and sign in
 
 1. As the workspace owner, open **Login accounts → Invite an account**. Enter their verified number and name. Select **Link an existing identity** if they already have property grants, bills, or audit history under an earlier account ID. Check the person’s verified contact before linking.
 2. Create the link and share it through your existing approved channel. The recipient opens it, sets their own password and signs in using the number already registered.
-3. Go to **Settings → Property access** for the intended property. Select the person’s login account, choose their role and confirm their exact tenancy or assigned caretaker units. Save and activate the draft. A signed-in person waiting for a grant sees **Property access pending**.
+3. Go to **Property settings → Property access** for the intended property. On a phone, open **More** to find Property settings. Select the person’s login account, choose their role and confirm their exact tenancy or assigned caretaker units. Save and activate the draft. A signed-in person waiting for a grant sees **Property access pending**.
 4. Retain independent book review permission where applicable. An agency book reviewer grant is separate from the person’s login and general property access.
 5. If the activation link is lost or expires, find the invited person in **Login accounts** and replace their link. Replacing it invalidates the prior link.
 
@@ -106,7 +133,7 @@ Use a dedicated service user, keep the SQLite directory available on a persisten
 3. Re-invite users and link the eligible existing identities. Verify the account numbers with the property team and test a real staff, tenant, owner and tech-admin handoff in staging. Check that finance review and property grants still work with the original subjects.
 4. Keep the previous application available during cutover. Treat an older release as an administrative rollback and keep the new schema and records. Rehearse recovery from an encrypted snapshot before migrating real tenant accounts. The local restore command invalidates recovered cookies and outstanding links. Review any password, phone or grant changes made after the backup before reopening access.
 
-This release does not enable external SMS nor privileged MFA. Confirm the identity lifecycle with the client and finish the go-live checks in the [usability review](USABILITY_REVIEW.md).
+The manual production launch uses phone and password, reviewed recovery, and private handoff of activation links. External SMS and privileged MFA are deferred. See the [launch acceptance scope](ACCEPTANCE_TESTS.md#manual-first-production-launch-scope).
 
 ### API map
 

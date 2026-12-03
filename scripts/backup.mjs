@@ -49,9 +49,11 @@ function invalidateRestoredSessions(filename) {
   const db = new DatabaseSync(filename);
   try {
     if (db.prepare("select name from sqlite_schema where name='erp_login_session'").get()) {
+      const hasPush = db.prepare("select name from sqlite_schema where name='erp_push_subscription'").get();
       db.exec(`BEGIN IMMEDIATE;
         delete from erp_login_session;
         update erp_login_recovery set status='expired',token_hash=null where status in ('requested','issued');
+        ${hasPush ? 'delete from erp_push_job; delete from erp_push_subscription;' : ''}
         COMMIT;`);
     }
   } finally { db.close(); }

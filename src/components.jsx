@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef } from 'react';
 import {
   Bell, ChartNoAxesColumn, House, Landmark, Mails, Settings, Wallet, Wrench, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, ChevronRight, CircleAlert, CircleHelp, Copy,
-  Download, FileCheck2, FileText, FolderOpen, ListChecks, Plus, Printer, ReceiptText, RotateCcw, Search, Upload, Users, X,
+  Download, Ellipsis, FileCheck2, FileText, FolderOpen, ListChecks, Plus, Printer, ReceiptText, RotateCcw, Search, Upload, Users, X,
 } from 'lucide-react';
 
 const icons = {
   bell: Bell, chart: ChartNoAxesColumn, overview: House, bank: Landmark, message: Mails, settings: Settings, wallet: Wallet, wrench: Wrench,
-  alert: CircleAlert, approved: FileCheck2, buildings: Building2, calendar: CalendarDays, check: Check,
+  alert: CircleAlert, approved: FileCheck2, buildings: Building2, calendar: CalendarDays, check: Check, more: Ellipsis,
   checklist: ListChecks, chevronRight: ChevronRight, close: X, copy: Copy, document: FileText, download: Download,
   folder: FolderOpen, help: CircleHelp, left: ArrowLeft, plus: Plus, print: Printer, receipt: ReceiptText,
   retry: RotateCcw, right: ArrowRight, search: Search, upload: Upload, users: Users,
