@@ -1,0 +1,1935 @@
+openapi: 3.1.0
+info:
+  title: HOUZEY ERP Pilot API
+  version: 0.1.0
+  description: Design draft for scoped workspace reads, collections, billing, close and portals. Workspace setup, portal challenge
+    exchange, file intake and provider-specific callbacks have separate onboarding contracts. Document IDs and file tokens
+    are opaque. Nairobi business cutoffs are displayed as inclusive dates.
+servers:
+- url: /v1
+  description: Relative pilot API prefix
+security:
+- sessionToken: []
+tags:
+- name: Workspace
+- name: Billing
+- name: Collections
+- name: Close
+- name: Payouts
+- name: Portals
+- name: Documents
+paths:
+  /workspaces/current:
+    get:
+      operationId: getOperatingWorkspace
+      tags:
+      - Workspace
+      summary: Get current operating workspace
+      description: Resolve the actor and operating mode from authenticated context. An agency-invited owner receives only
+        permitted read capabilities.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+              example:
+                id: owner-demo
+                operatorDisplayName: Acacia Court Owner
+                mode: owner_managed
+                approvalPolicy: solo_confirmation
+                capabilities:
+                - billing
+                - owner_property_close
+                cashCurrency: KES
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /operations/today:
+    get:
+      operationId: listAttentionItems
+      tags:
+      - Workspace
+      summary: List scoped operational work
+      description: Filter by authorised property and cursor. Summaries and items use the same grants.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttentionItemPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - &id004
+        name: propertyId
+        in: query
+        required: false
+        schema: &id001
+          $ref: '#/components/schemas/ResourceId'
+      - &id002
+        name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - &id003
+        name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 40
+  /statement-imports:
+    post:
+      operationId: previewStatementFile
+      tags:
+      - Collections
+      summary: Prepare statement file preview
+      description: Use a scoped, scanned file ID. Preview checks account, parser, date window, currency, duplicate candidates
+        and row control totals.
+      responses:
+        '202':
+          description: Job accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportRequest'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /statement-imports/{importId}:
+    get:
+      operationId: getStatementImport
+      tags:
+      - Collections
+      summary: Read statement preview totals
+      description: Retrieve result and version with the same account permissions as the source. Job item results contain row
+        status.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportPreview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - name: importId
+        in: path
+        required: true
+        schema: *id001
+  /statement-imports/{importId}/apply:
+    post:
+      operationId: applyStatementImport
+      tags:
+      - Collections
+      summary: Apply reviewed statement preview
+      description: Apply only the captured version. A verified duplicate keeps source lineage and one canonical financial
+        effect.
+      responses:
+        '202':
+          description: Job accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedSnapshot'
+      parameters:
+      - name: importId
+        in: path
+        required: true
+        schema: *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /jobs/{jobId}:
+    get:
+      operationId: getJob
+      tags:
+      - Workspace
+      summary: Read durable job outcome
+      description: Use scoped access and return stable outcomes after connection loss or retry. A job can complete with held
+        or failed rows.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema: *id001
+  /jobs/{jobId}/items:
+    get:
+      operationId: listJobRows
+      tags:
+      - Workspace
+      summary: Read authorised row outcomes
+      description: Return per-row result and optional allowed record reference. Reapply the grant to every row.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobItemPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema: *id001
+      - *id002
+      - *id003
+  /bill-runs:
+    post:
+      operationId: previewBillRun
+      tags:
+      - Billing
+      summary: Prepare recurring billing preview
+      description: Resolve the effective charges, issuing workspace, dates, scope, payee and expected notice. Capture counts
+        and blocked rows.
+      responses:
+        '202':
+          description: Job accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RentRunRequest'
+            example:
+              propertyIds:
+              - acacia-court
+              periodStart: '2026-06-01'
+              periodEnd: '2026-06-30'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /bill-runs/{billRunId}:
+    get:
+      operationId: getBillRun
+      tags:
+      - Billing
+      summary: Read reviewed bill-run values
+      description: Read preview, issuance progress and held rows for the authorised run.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - name: billRunId
+        in: path
+        required: true
+        schema: *id001
+  /bill-runs/{billRunId}/approve:
+    post:
+      operationId: confirmBillRun
+      tags:
+      - Billing
+      summary: Record approval for the exact bill run
+      description: Validate snapshot and scope. Require an independent checker where applicable. Audited solo owner confirmation
+        uses the configured policy.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedSnapshot'
+      parameters:
+      - name: billRunId
+        in: path
+        required: true
+        schema: *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /bill-runs/{billRunId}/issue:
+    post:
+      operationId: issueApprovedBillRun
+      tags:
+      - Billing
+      summary: Issue approved bills
+      description: Check operating assignment and approved snapshot again. Resume each recurrence safely after an interrupted
+        or retried job.
+      responses:
+        '202':
+          description: Job accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovedSnapshot'
+      parameters:
+      - name: billRunId
+        in: path
+        required: true
+        schema: *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /payment-exceptions:
+    get:
+      operationId: listPaymentExceptions
+      tags:
+      - Collections
+      summary: List payments needing review
+      description: Scope the queue by assigned collection accounts and any selected property.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentExceptionPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - *id004
+      - name: collectionAccountId
+        in: query
+        required: false
+        schema: *id001
+      - *id002
+      - *id003
+  /payments/{paymentId}/allocations:
+    post:
+      operationId: allocateVerifiedPayment
+      tags:
+      - Collections
+      summary: Apply a verified payment
+      description: Apply authorised minor-unit portions. Require a charge line for a charge and a deposit obligation for a
+        designated deposit. Validate shared-source splits and financial scope.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllocationRequest'
+            example:
+              expectedVersion: 2
+              reason: Approved reference and open charges
+              portions:
+              - leaseId: lease-b04
+                kind: charge
+                chargeLineId: rent-jun-b04
+                amountMinor: 200000
+              - leaseId: lease-b04
+                kind: charge
+                chargeLineId: water-jun-b04
+                amountMinor: 140000
+              - leaseId: lease-b04
+                kind: credit
+                amountMinor: 260000
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema: *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /payments/{paymentId}/reversals:
+    post:
+      operationId: recordPaymentReversal
+      tags:
+      - Collections
+      summary: Record a linked reversal
+      description: Check source, confirmed amount, posting window and required approval. Keep original reference and route
+        any protected cash deficiency to review.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReversalRequest'
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema: *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /reconciliations:
+    post:
+      operationId: prepareReconciliation
+      tags:
+      - Close
+      summary: Prepare account reconciliation
+      description: Match scoped source evidence with the ledger and classify explained transit separately from unexplained
+        difference.
+      responses:
+        '202':
+          description: Job accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReconciliationRequest'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /closes:
+    post:
+      operationId: prepareClose
+      tags:
+      - Close
+      summary: Prepare close snapshot
+      description: Derive an agency owner pack or owner-operated property close from the assigned mode. Bind accountable accounts
+        and the Nairobi cutoff.
+      responses:
+        '202':
+          description: Job accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseRequest'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /closes/{closeId}:
+    get:
+      operationId: getClose
+      tags:
+      - Close
+      summary: Read close status
+      description: Show cutoff, state, difference, mode-specific type and permitted artifacts.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Close'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - name: closeId
+        in: path
+        required: true
+        schema: *id001
+  /closes/{closeId}/approve:
+    post:
+      operationId: confirmClose
+      tags:
+      - Close
+      summary: Approve exact close snapshot
+      description: Require the applicable checker or audited solo owner confirmation. Lock the approved scope and return its
+        decision.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedSnapshot'
+      parameters:
+      - name: closeId
+        in: path
+        required: true
+        schema: *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /owner-statements/{statementId}/publish:
+    post:
+      operationId: publishOwnerStatement
+      tags:
+      - Close
+      summary: Publish approved agency owner statement
+      description: Require the owning close approval and applicable owner entitlement. Expose the sealed artifact after publishing.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Statement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovedSnapshot'
+      parameters:
+      - name: statementId
+        in: path
+        required: true
+        schema: *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /payouts:
+    post:
+      operationId: preparePayout
+      tags:
+      - Payouts
+      summary: Prepare agency remittance
+      description: Available for authorised agency-managed properties. Validate statement, attributable cleared cash, protected
+        funds and beneficiary version.
+      responses:
+        '201':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayoutRequest'
+            example:
+              closeId: close-jun-acacia
+              statementId: owner-jun-acacia
+              collectionAccountId: bank-agency-demo
+              beneficiaryVersionId: beneficiary-demo-v1
+              amountMinor: 1640000
+              currency: KES
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /payouts/{payoutId}:
+    get:
+      operationId: getPayout
+      tags:
+      - Payouts
+      summary: Read agency remittance status
+      description: Check current scope and show only authorised references and timing.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - name: payoutId
+        in: path
+        required: true
+        schema: *id001
+  /payouts/{payoutId}/approve:
+    post:
+      operationId: approvePayout
+      tags:
+      - Payouts
+      summary: Approve and reserve an agency remittance
+      description: Use a distinct approver. Lock the owner and cash capacity and bind the destination version.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovePayout'
+      parameters:
+      - name: payoutId
+        in: path
+        required: true
+        schema: *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /payouts/{payoutId}/attempts:
+    post:
+      operationId: recordPayoutAttempt
+      tags:
+      - Payouts
+      summary: Record external submission
+      description: Store rail evidence and reference from an external action by an authorised signer. Check the approved reservation
+        and prior attempts.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayoutAttempt'
+      parameters:
+      - name: payoutId
+        in: path
+        required: true
+        schema: *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /payouts/{payoutId}/outcomes:
+    post:
+      operationId: recordPayoutOutcome
+      tags:
+      - Payouts
+      summary: Record independently evidenced result
+      description: Confirm completion, rejection or return against the matching attempt. Link the bank movement and record
+        a return without overwriting original paid history.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayoutOutcome'
+      parameters:
+      - name: payoutId
+        in: path
+        required: true
+        schema: *id001
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /tenant/balance:
+    get:
+      operationId: getTenantBalance
+      tags:
+      - Portals
+      summary: Read tenant balance and instructions
+      description: Use the verified tenancy grant. Show current posted amount, deposit and credit separately. Pending review
+        can coexist with prior verified balance.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantBalance'
+              example:
+                unitLabel: Acacia Court B04
+                issuerDisplayName: Acacia Property Services
+                leaseId: lease-b04
+                asOf: '2026-06-05T07:16:00Z'
+                dueDate: '2026-06-05'
+                currency: KES
+                dueMinor: 0
+                creditMinor: 260000
+                depositHeldMinor: 2000000
+                state: paid
+                paymentReference: HZ2047
+                mostRecentReceiptId: RCT-2606-0024
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /tenant/history:
+    get:
+      operationId: listTenantHistory
+      tags:
+      - Portals
+      summary: List authorised tenancy documents
+      description: List permitted issued snapshots and their current status without crossing the tenancy grant.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDocumentPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - *id002
+      - *id003
+  /tenant/payment-reviews:
+    post:
+      operationId: reportTenantPayment
+      tags:
+      - Portals
+      summary: Open payment review
+      description: Create and assign a case. Balance effects require independently verified evidence. Pause eligible routine
+        reminders for the amount under review.
+      responses:
+        '201':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalCase'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentReviewRequest'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /tenant/repairs:
+    post:
+      operationId: requestTenantRepair
+      tags:
+      - Portals
+      summary: Open repair case
+      description: Bind the tenancy and unit from the verified grant. Attach only authorised, scanned assets.
+      responses:
+        '201':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalCase'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairRequest'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+  /owner/statements:
+    get:
+      operationId: listPublishedOwnerStatements
+      tags:
+      - Portals
+      summary: List published agency owner statements
+      description: Apply viewer authority, dated entitlement, publication state and redaction rules.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatementPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - *id004
+      - *id002
+      - *id003
+  /owner-operations/cash-summary:
+    get:
+      operationId: getOwnerCashSummary
+      tags:
+      - Workspace
+      summary: Read owner-managed property cash
+      description: Require owner-managed operating authority. Use owner account attribution, real expense entries and protected
+        balances as of the selected cutoff.
+      responses:
+        '200':
+          description: Requested result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerCashSummary'
+              example:
+                propertyId: acacia-court
+                cutoff: '2026-06-30'
+                currency: KES
+                bankCashMinor: 4200000
+                depositHeldMinor: 2000000
+                tenantCreditHeldMinor: 260000
+                earmarkedMinor: 140000
+                protectedMinor: 2400000
+                clearedRentalCashAfterHoldsMinor: 1800000
+                closeId: owner-close-acacia
+                unexplainedMinor: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - name: propertyId
+        in: query
+        required: true
+        schema: *id001
+      - name: cutoff
+        in: query
+        required: true
+        schema: &id011
+          type: string
+          format: date
+  /documents/{documentId}:
+    get:
+      operationId: downloadIssuedDocument
+      tags:
+      - Documents
+      summary: Download authorised issued PDF
+      description: Recheck grant and entitlement at delivery. Stream the authorised issued snapshot and prevent public caching.
+      responses:
+        '200':
+          description: Requested result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema: *id001
+components:
+  securitySchemes:
+    sessionToken:
+      type: http
+      scheme: bearer
+      description: First-party staff or verified portal session. Claims resolve the scoped actor and workspace.
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Replay the same authenticated command and body with its original key. Reusing a key with different inputs
+        is a conflict.
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+  responses:
+    Unauthorized:
+      description: Session missing or expired.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Permission, independent approval or operating workspace mode does not permit the action.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource unavailable in the authorised scope.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Validation:
+      description: Invalid or incomplete input. Inspect the problem code and allowed field errors.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Stale version, key reused with a different body, overlap, held funds or invalid state transition.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    ResourceId:
+      type: string
+      minLength: 3
+      maxLength: 80
+      description: Opaque operating workspace resource ID.
+    MinorUnits:
+      type: integer
+      format: int64
+      minimum: -9007199254740991
+      maximum: 9007199254740991
+      description: Signed KES minor units. KSh 3,400 is 340000.
+    NonnegativeMinorUnits:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9007199254740991
+    Problem:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        correlationId: *id001
+        currentVersion: &id008
+          type: integer
+          minimum: 1
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+            required:
+            - field
+            - message
+      required:
+      - code
+      - message
+      - correlationId
+    Workspace:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        operatorDisplayName:
+          type: string
+        mode:
+          type: string
+          enum:
+          - agency_managed
+          - owner_managed
+        approvalPolicy: &id009
+          type: string
+          enum:
+          - maker_checker
+          - solo_confirmation
+        capabilities:
+          type: array
+          items:
+            type: string
+        cashCurrency: &id005
+          const: KES
+          type: string
+      required:
+      - id
+      - operatorDisplayName
+      - mode
+      - approvalPolicy
+      - capabilities
+      - cashCurrency
+    AttentionItem:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        propertyId: *id001
+        state:
+          type: string
+        reason:
+          type: string
+        createdAt: &id006
+          type: string
+          format: date-time
+        assigneeId: *id001
+        amountMinor: &id012
+          $ref: '#/components/schemas/NonnegativeMinorUnits'
+        currency: *id005
+      required:
+      - id
+      - propertyId
+      - state
+      - reason
+      - createdAt
+    Job:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        kind:
+          type: string
+        state:
+          type: string
+          enum:
+          - accepted
+          - running
+          - completed
+          - completed_with_exceptions
+          - failed
+        acceptedAt: *id006
+        targetId: *id001
+        total: &id007
+          type: integer
+          minimum: 0
+        completed: *id007
+        held: *id007
+        failed: *id007
+        resultCode:
+          type: string
+        finishedAt: *id006
+      required:
+      - id
+      - kind
+      - state
+      - acceptedAt
+      - targetId
+      - total
+      - completed
+      - held
+      - failed
+    JobItem:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        state:
+          type: string
+          enum:
+          - pending
+          - posted
+          - held
+          - failed
+          - skipped
+        sourceRow: *id007
+        recordId: *id001
+        reasonCode:
+          type: string
+      required:
+      - id
+      - state
+    VersionedSnapshot:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion: *id008
+        snapshotDigest: &id010
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: Lowercase SHA-256 hex digest of the reviewed snapshot.
+      required:
+      - expectedVersion
+      - snapshotDigest
+    Approval:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        targetId: *id001
+        targetVersion: *id008
+        method: *id009
+        approvedAt: *id006
+        snapshotDigest: *id010
+      required:
+      - id
+      - targetId
+      - targetVersion
+      - method
+      - approvedAt
+    ApprovedSnapshot:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion: *id008
+        snapshotDigest: *id010
+        approvalId: *id001
+      required:
+      - expectedVersion
+      - snapshotDigest
+      - approvalId
+    ImportRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        collectionAccountId: *id001
+        fileId: *id001
+        formatKey:
+          type: string
+        periodStart: *id011
+        periodEnd: *id011
+      required:
+      - collectionAccountId
+      - fileId
+      - formatKey
+      - periodStart
+      - periodEnd
+    ImportPreview:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        version: *id008
+        snapshotDigest: *id010
+        currency: *id005
+        state:
+          type: string
+          enum:
+          - preview_ready
+          - applying
+          - applied
+          - applied_with_exceptions
+        rows: *id007
+        blockingRows: *id007
+        creditMinor: *id012
+        debitMinor: *id012
+        appliedAt: *id006
+      required:
+      - id
+      - version
+      - snapshotDigest
+      - currency
+      - state
+      - rows
+      - blockingRows
+      - creditMinor
+      - debitMinor
+    RentRunRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        propertyIds: &id015
+          type: array
+          items: *id001
+          minItems: 1
+          uniqueItems: true
+        periodStart: *id011
+        periodEnd: *id011
+      required:
+      - propertyIds
+      - periodStart
+      - periodEnd
+    BillRun:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        version: *id008
+        periodStart: *id011
+        periodEnd: *id011
+        state:
+          type: string
+          enum:
+          - draft
+          - preview_ready
+          - approved
+          - issuing
+          - issued
+          - issued_with_exceptions
+        currency: *id005
+        issuedTotalMinor: *id012
+        previewTotalMinor: *id012
+        heldRows: *id007
+        snapshotDigest: *id010
+        approvalId: *id001
+        previewJobId: *id001
+      required:
+      - id
+      - version
+      - periodStart
+      - periodEnd
+      - state
+      - currency
+      - issuedTotalMinor
+      - previewTotalMinor
+      - heldRows
+    PaymentException:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        collectionAccountId: *id001
+        state:
+          type: string
+          enum:
+          - open
+          - assigned
+          - awaiting_evidence
+          - resolved
+          - closed
+        reasonCode:
+          type: string
+        valueDate: *id011
+        amountMinor: *id012
+        currency: *id005
+        paymentId: *id001
+        assigneeId: *id001
+      required:
+      - id
+      - collectionAccountId
+      - state
+      - reasonCode
+      - valueDate
+      - amountMinor
+      - currency
+    AllocationPortion:
+      type: object
+      additionalProperties: false
+      properties:
+        leaseId: *id001
+        kind:
+          type: string
+          enum:
+          - charge
+          - credit
+          - deposit
+        amountMinor: &id013
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9007199254740991
+        chargeLineId: *id001
+        depositObligationId: *id001
+      required:
+      - leaseId
+      - kind
+      - amountMinor
+    AllocationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion: *id008
+        portions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllocationPortion'
+          minItems: 1
+        reason: &id014
+          type: string
+          minLength: 1
+          maxLength: 1000
+        approvalId: *id001
+      required:
+      - expectedVersion
+      - portions
+      - reason
+    ReversalRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion: *id008
+        amountMinor: *id013
+        evidenceId: *id001
+        postingDate: *id011
+        reason: *id014
+        approvalId: *id001
+      required:
+      - expectedVersion
+      - amountMinor
+      - evidenceId
+      - postingDate
+      - reason
+    Payment:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        version: *id008
+        collectionAccountId: *id001
+        valueDate: *id011
+        amountMinor: *id012
+        netEffectiveMinor: *id012
+        currency: *id005
+        state:
+          type: string
+          enum:
+          - unidentified
+          - part_allocated
+          - allocated
+          - reversal_pending
+          - reversed
+        cashLocation:
+          type: string
+          enum:
+          - provider_clearing
+          - bank_cleared
+          - cash_held
+          - owner_direct
+          - in_transit
+        receiptDocumentIds:
+          type: array
+          items: *id001
+      required:
+      - id
+      - version
+      - collectionAccountId
+      - valueDate
+      - amountMinor
+      - netEffectiveMinor
+      - currency
+      - state
+      - cashLocation
+    ReconciliationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        collectionAccountId: *id001
+        periodStart: *id011
+        cutoff: *id011
+        evidenceIds: *id015
+        openingMinor: &id016
+          $ref: '#/components/schemas/MinorUnits'
+        closingMinor: *id016
+      required:
+      - collectionAccountId
+      - periodStart
+      - cutoff
+      - evidenceIds
+      - openingMinor
+      - closingMinor
+    CloseRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        propertyIds: *id015
+        reconciliationIds: *id015
+        periodStart: *id011
+        cutoff: *id011
+      required:
+      - propertyIds
+      - reconciliationIds
+      - periodStart
+      - cutoff
+    Close:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        version: *id008
+        closeType:
+          type: string
+          enum:
+          - agency_owner_pack
+          - owner_property_close
+        periodStart: *id011
+        cutoff: *id011
+        state:
+          type: string
+          enum:
+          - draft
+          - under_review
+          - approved
+          - locked
+          - reopened
+        snapshotDigest: *id010
+        unexplainedMinor: *id012
+        statementIds:
+          type: array
+          items: *id001
+        artifactId: *id001
+      required:
+      - id
+      - version
+      - closeType
+      - periodStart
+      - cutoff
+      - state
+      - snapshotDigest
+      - unexplainedMinor
+    Statement:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        version: *id008
+        ownerDisplayName:
+          type: string
+        cutoff: *id011
+        approvedAt: *id006
+        reference: &id017
+          type: string
+          minLength: 1
+          maxLength: 120
+        currency: *id005
+        closingPayableMinor: *id016
+        documentId: *id001
+        confirmedPayoutAt: *id006
+      required:
+      - id
+      - version
+      - ownerDisplayName
+      - cutoff
+      - approvedAt
+      - reference
+      - currency
+      - closingPayableMinor
+      - documentId
+    PayoutRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        closeId: *id001
+        statementId: *id001
+        collectionAccountId: *id001
+        beneficiaryVersionId: *id001
+        amountMinor: *id013
+        currency: *id005
+      required:
+      - closeId
+      - statementId
+      - collectionAccountId
+      - beneficiaryVersionId
+      - amountMinor
+      - currency
+    Payout:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        version: *id008
+        state:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - approved
+          - sent_to_bank
+          - paid
+          - rejected
+          - returned
+          - held
+          - cancelled
+        statementId: *id001
+        beneficiaryVersionId: *id001
+        amountMinor: *id012
+        currency: *id005
+        approvalId: *id001
+        externalReference: *id017
+        confirmedAt: *id006
+      required:
+      - id
+      - version
+      - state
+      - statementId
+      - beneficiaryVersionId
+      - amountMinor
+      - currency
+    ApprovePayout:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion: *id008
+        beneficiaryVersionId: *id001
+      required:
+      - expectedVersion
+      - beneficiaryVersionId
+    PayoutAttempt:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion: *id008
+        approvalId: *id001
+        externalReference: *id017
+        sentAt: *id006
+        evidenceId: *id001
+      required:
+      - expectedVersion
+      - approvalId
+      - externalReference
+      - sentAt
+      - evidenceId
+    PayoutOutcome:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion: *id008
+        externalReference: *id017
+        evidenceId: *id001
+        outcome:
+          type: string
+          enum:
+          - paid
+          - rejected
+          - returned
+        confirmedAt: *id006
+      required:
+      - expectedVersion
+      - externalReference
+      - evidenceId
+      - outcome
+      - confirmedAt
+    TenantBalance:
+      type: object
+      additionalProperties: false
+      properties:
+        unitLabel:
+          type: string
+        issuerDisplayName:
+          type: string
+        leaseId: *id001
+        asOf: *id006
+        dueDate: *id011
+        currency: *id005
+        dueMinor: *id012
+        creditMinor: *id012
+        depositHeldMinor: *id012
+        state:
+          type: string
+          enum:
+          - due
+          - part_paid
+          - paid
+          - under_review
+          - overdue
+        paymentReference: *id017
+        paymentInstructions:
+          type: string
+        mostRecentReceiptId: *id001
+      required:
+      - unitLabel
+      - issuerDisplayName
+      - leaseId
+      - asOf
+      - dueDate
+      - currency
+      - dueMinor
+      - creditMinor
+      - depositHeldMinor
+      - state
+    TenantDocument:
+      type: object
+      additionalProperties: false
+      properties:
+        documentId: *id001
+        issuedAt: *id006
+        reference: *id017
+        documentType:
+          type: string
+          enum:
+          - bill
+          - receipt
+          - deposit_receipt
+          - statement
+          - adjustment
+        status:
+          type: string
+          enum:
+          - current
+          - superseded
+          - part_reversed
+          - reversed
+      required:
+      - documentId
+      - issuedAt
+      - reference
+      - documentType
+      - status
+    PaymentReviewRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        transactionReference: *id017
+        paidOn: *id011
+        amountMinor: *id013
+        fileId: *id001
+      required:
+      - transactionReference
+      - paidOn
+    RepairRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description: *id014
+        fileIds:
+          type: array
+          items: *id001
+      required:
+      - summary
+      - description
+    PortalCase:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        reference: *id017
+        state:
+          type: string
+          enum:
+          - open
+          - assigned
+          - awaiting_evidence
+          - resolved
+          - closed
+        createdAt: *id006
+        nextUpdateAt: *id006
+      required:
+      - id
+      - reference
+      - state
+      - createdAt
+    OwnerCashSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        propertyId: *id001
+        cutoff: *id011
+        currency: *id005
+        bankCashMinor: *id016
+        depositHeldMinor: *id012
+        tenantCreditHeldMinor: *id012
+        earmarkedMinor: *id012
+        protectedMinor: *id012
+        clearedRentalCashAfterHoldsMinor: *id012
+        closeId: *id001
+        unexplainedMinor: *id012
+      required:
+      - propertyId
+      - cutoff
+      - currency
+      - bankCashMinor
+      - depositHeldMinor
+      - tenantCreditHeldMinor
+      - earmarkedMinor
+      - protectedMinor
+      - clearedRentalCashAfterHoldsMinor
+    AttentionItemPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttentionItem'
+        nextCursor:
+          type: string
+      required:
+      - items
+    JobItemPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobItem'
+        nextCursor:
+          type: string
+      required:
+      - items
+    PaymentExceptionPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentException'
+        nextCursor:
+          type: string
+      required:
+      - items
+    TenantDocumentPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantDocument'
+        nextCursor:
+          type: string
+      required:
+      - items
+    StatementPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Statement'
+        nextCursor:
+          type: string
+      required:
+      - items

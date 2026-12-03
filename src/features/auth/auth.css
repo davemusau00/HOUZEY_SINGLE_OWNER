@@ -1,0 +1,12 @@
+.auth-shell { padding: clamp(18px, 5vw, 64px); display: grid; align-content: start; justify-items: center; gap: clamp(16px, 5vh, 56px); }
+.auth-brand { width: min(960px, 100%); }
+.auth-card { width: min(100%, 456px); padding: clamp(20px, 5vw, 40px); box-shadow: 0 12px 35px #19372513; }
+.auth-card h1 { font: normal clamp(34px, 6vw, 51px)/1.05 'Instrument Serif', Georgia, serif; }
+.auth-card .pilot-field input { min-height: 46px; font-size: 16px; }
+.auth-card .button { min-height: 44px; justify-content: center; }
+.auth-swap { justify-self: start; min-height: 34px; }
+.account-row summary { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 6px; }
+.account-row summary span, .account-row summary small { overflow-wrap: anywhere; }
+.account-row summary small { display: block; color: var(--muted); margin-top: 3px; }
+.account-link input { width: 100%; }
+@media print { .auth-shell { display: none !important; } }

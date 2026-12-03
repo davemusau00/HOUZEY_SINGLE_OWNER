@@ -1,0 +1,3 @@
+HOUZEY ERP 0.9.1
+This source export has no Git metadata. The previous build stamp reported commit 858025ca40f6db3025e34058c0144d2d933173c6; that identity has not been verified against this export.
+Local validation on Node.js 26.5.0 and npm 11.17.0: 45 tests, production build, compiled smoke, and npm audit passed. Start with README.md, docs/ACCOUNT_ACCESS.md, and docs/PRODUCTION_DEPLOYMENT.md.

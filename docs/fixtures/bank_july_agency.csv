@@ -1,0 +1,2 @@
+account_alias,value_date,transaction_key,reference,event_type,currency,amount_minor,transfer_id
+bank-agency-demo,2026-07-03,DEMO-BANK-PAYOUT,OS-2606-0042,owner_payout_debit,KES,-1640000,

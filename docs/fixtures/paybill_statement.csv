@@ -1,0 +1,4 @@
+account_alias,value_date,occurred_at_eat,transaction_key,reference,event_type,currency,amount_minor,transfer_id
+paybill-demo,2026-06-03,2026-06-03T11:11:00+03:00,DEMO-18K-0001,HZ2047,credit,KES,1800000,
+paybill-demo,2026-06-05,2026-06-05T10:16:00+03:00,DEMO-6K-0001,HZ2047,credit,KES,600000,
+paybill-demo,2026-06-06,2026-06-06T12:00:00+03:00,DEMO-PAYBILL-OUT,ACACIA,settlement_debit,KES,-2400000,DEMO-SETTLE-01

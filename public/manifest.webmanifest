@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "HOUZEY ERP",
+  "short_name": "HOUZEY",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f7f3",
+  "theme_color": "#18382d",
+  "icons": [
+    {"src": "/assets/houzey-192.png", "sizes":"192x192", "type":"image/png", "purpose":"any"},
+    {"src": "/assets/houzey-512.png", "sizes":"512x512", "type":"image/png", "purpose":"any"},
+    {"src": "/assets/houzey-maskable.svg", "sizes":"any", "type":"image/svg+xml", "purpose":"maskable"}
+  ]
+}

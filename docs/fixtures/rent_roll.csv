@@ -1,0 +1,2 @@
+source_unit_id,source_lease_id,property_code,block_code,unit_code,unit_status,lease_start,lease_end_exclusive,tenant_contact_alias,verified_contact_record_ref,preferred_locale,currency,rent_minor,utility_minor,deposit_required_minor,due_day,old_collection_reference,owner_mandate_ref
+demo-unit-b04,demo-lease-b04,ACACIA,MAIN,B04,occupied,2026-06-01,2027-06-01,Amina N.,demo-contact-b04,en,KES,2000000,140000,2000000,5,HZ2047,demo-mandate-v1

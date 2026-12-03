@@ -1,0 +1,4 @@
+account_alias,value_date,transaction_key,reference,event_type,currency,amount_minor,transfer_id
+bank-owner-demo,2026-06-02,DEMO-DEPOSIT-01,HZ2047,deposit_credit,KES,2000000,
+bank-owner-demo,2026-06-06,DEMO-BANK-IN,ACACIA,settlement_credit,KES,2400000,DEMO-SETTLE-01
+bank-owner-demo,2026-06-24,DEMO-BANK-REPAIR,ACR-014,repair_debit,KES,-200000,

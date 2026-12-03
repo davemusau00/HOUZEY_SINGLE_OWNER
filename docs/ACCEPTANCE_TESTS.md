@@ -1,0 +1,93 @@
+# Acceptance tests and production release gates
+
+All cases below are proposed requirements, **not executed tests**. Link actual automated test paths, commit, environment, run date and evidence to each ID. Use anonymized seed fixtures; run bank, printer and SMS tests with authorized live accounts/devices separately. P0 = release blocker; P1 = required before full operational sign-off, can be staged with explicit client acceptance and no misleading UI.
+
+| ID | Priority | Scenario and pass condition |
+|---|---|---|
+| AUTH-01 | P0 | Invite family user; login/MFA/recovery/revoke work; revoked session denied server-side. |
+| AUTH-02 | P0 | Caretaker requests unassigned building by URL/API/export/file ID; all denied. |
+| AUTH-03 | P0 | Tenant changes tenancy ID; cannot see other tenant or new occupant history. |
+| AUTH-04 | P0 | Caretaker cannot approve own expense or post verified payment; privilege escalation blocked. |
+| AUTH-05 | P0 | Change destination requires authorized approval/reauth and audit; previous bill snapshot unchanged. |
+| PROP-01 | P0 | Register multiple properties/blocks/floors with same house labels; IDs distinct; no duplicate within building. |
+| PROP-02 | P0 | Census draft and review; unresolved history flagged; no fabricated rent/balance. |
+| PROP-03 | P0 | Import duplicate/invalid CSV rows; preview/errors; repeat import creates no duplicate records. |
+| LEASE-01 | P0 | Move in, renew effective-dated terms, move out; no overlapping active lease and prior bills unchanged. |
+| LEASE-02 | P0 | Deposit refund with approval/external evidence; liability decreases once; no income misclassification. |
+| BILL-01 | P0 | Run same billing month twice and concurrent run; one charge per configured rule. |
+| BILL-02 | P0 | Rent rate changes mid-period; approved policy applied; issued historical bill preserved. |
+| BILL-03 | P1 | Meter readings validate anomalies; approved utility preview posts once; flat rate works. |
+| FIN-01 | P0 | Opening balance KES 5,000 arrears, 2,000 credit and 10,000 deposit correctly reflected; source evidence/reviewer retained. |
+| FIN-02 | P0 | Post verified amount; journal balances, allocations within charge and available payment, receipt and outbox atomic. |
+| FIN-03 | P0 | Concurrent allocations attempt to overuse payment; one rejected or safely bounded; no duplicate ledger. |
+| FIN-04 | P0 | Crash between posting and notification; durable outbox retries without extra posting/receipt. |
+| PAY-01 | P0 | Configure two channels independently; correct tenant payment instructions, account attribution and health. |
+| PAY-02 | P0 for live API | Authentic KCB event for each channel processes per approved contract; test actual provider IDs and evidence. |
+| PAY-03 | P0 for live API | Invalid/unauthorized callback and unknown account rejected/quarantined; no payment. |
+| PAY-04 | P0 | Same callback repeated and statement imported twice; exactly one canonical transaction/payment/receipt. |
+| PAY-05 | P0 | Two tenants owe same amount; name/phone/amount only cannot auto-allocate. |
+| PAY-06 | P0 | KES 15,000 due; KES 10,000 paid to wrong family PayBill B; approved allocation leaves 5,000 due and original B recorded. |
+| PAY-07 | P0 | Cross-legal-owner payment flags settlement; no false cash movement or automatic approval. |
+| PAY-08 | P0 | Wrong external recipient/screenshot only; claim pending/disputed, no ledger credit/receipt. |
+| PAY-09 | P0 | Spouse pays, verified code linked by reviewer; correct lease credited. Old reference never credits new occupant. |
+| PAY-10 | P0 | KES 20,000 rent + 1,400 utility, receipts 18,000 + 6,000; credit 2,600; separate deposit 20,000 remains liability. |
+| PAY-11 | P0 | Split payment across eligible charges/units; exact totals, scope enforced. |
+| PAY-12 | P0 | Full/partial reversal restores correct outstanding balance and linked receipt correction, idempotent. |
+| PAY-13 | P0 | Cash acknowledgement and banking batch; bank deposit not second rent payment. |
+| PAY-14 | P0 | Personal deposit and inter-account transfer classified without rent income; fees accounted separately. |
+| PAY-15 | P0 | Statement preview invalid rows, duplicates, checksum/source rows; incomplete identity held for review. |
+| PAY-16 | P0 | Simulate provider outage; stale banner, fallback import/manual workflow; recover and replay safely. |
+| PAY-17 | P0 | Two channels settling same account; unified receiving account reconciled without double-counting. |
+| ARR-01 | P0 | Partial payment updates current/historical charges, overdue bands reconcile exactly to underlying items. |
+| ARR-02 | P1 | Promise partial/full/broken outcomes track verified payment and generate correct follow-up. |
+| ARR-03 | P0 | Open dispute pauses affected reminders only; no automatic waiver or eviction. |
+| TEN-01 | P0 | Tenant invite/login, own balance, correct channel instructions, bill and receipt download on mobile. |
+| TEN-02 | P0 | Report erroneous payment, finance reviews, tenant sees case outcome and receipt only after verified allocation. |
+| TEN-03 | P1 | Tenant submits repair with photo, receives updates, can confirm resolution/reopen. |
+| TEN-04 | P0 | Expired/reused verification link denied; phone change and former tenant access handled safely. |
+| CARE-01 | P1 | Daily/weekly schedule generates one checklist run per window, captures notes/evidence, manager reviews. |
+| CARE-02 | P1 | Failed critical item creates one maintenance case and escalation; repeated submission does not duplicate. |
+| CARE-03 | P1 | Caretaker submits expense request, manager returns/rejects/approves, actual expense independently verified and posted once. |
+| CARE-04 | P1 | Approval not cash expense; over-budget amount requires revised approval; payment evidence links settlement. |
+| CARE-05 | P1 | Inspection/meter records capture old/current values, anomalies and photo; unauthorized bill posting denied. |
+| CARE-06 | P1 | Visit history and promises shared with authorized family; internal comments not tenant-visible. |
+| DOC-01 | P0 | Same receipt snapshot/number/amount in A4 and true-width 80mm; payment date and issued date consistent. |
+| DOC-02 | P0 | Real 80mm print at correct width, long name and multiple allocation rows wrap; no cutoff; QR scans if enabled. |
+| DOC-03 | P0 | A4 multi-page document repeats headers, no clipping; downloadable and readable. |
+| DOC-04 | P0 | Reprint preserves number, records print attempt and COPY label; no ledger change. |
+| DOC-05 | P0 | Printer unavailable: download/browser fallback; app never claims actual print without feedback. |
+| DOC-06 | P0 | Corrected receipt linked, original retained; unauthorized document URL denied. |
+| ALERT-01 | P0 | Real in-app alert persisted, unread count correct, action opens scoped entity, survives restart. |
+| ALERT-02 | P0 | Real SMS test submission, provider ID and accurate delivered/failed/unknown state; no fake delivery. |
+| ALERT-03 | P0 | Rent reminder queued then paid; final balance check cancels; partial payment changes amount. |
+| ALERT-04 | P0 | Duplicate domain event/job restart does not duplicate intended notification. |
+| ALERT-05 | P1 | Push subscription opt-in, test actual delivery on supported device, revoke/unsubscribe; fallback works if denied. |
+| ALERT-06 | P1 | Checklist/expense/maintenance alerts reach assigned user only, deep link and escalation correct. |
+| ALERT-07 | P0 | Provider failure visible; retry and alternate channel do not falsely claim delivery. |
+| PWA-01 | P0 | Valid HTTPS manifest, icons, service worker, install on supported Android/desktop; tenant normal browser works. |
+| PWA-02 | P0 | Offline draft checklist/visit/expense/claim, reload retains draft, reconnect syncs once. |
+| PWA-03 | P0 | Offline attempt to post verified payment/approval blocked; stale state prominent. |
+| PWA-04 | P0 | Conflict with changed server revision presented; no silent overwrite; revoked user cannot sync. |
+| PWA-05 | P0 | Logout/account switch clears relevant private drafts/cache per policy; no sensitive API/PDF service-worker cache. |
+| PWA-06 | P1 | Service-worker update preserves supported pending drafts, foreground sync works without background sync. |
+| REP-01 | P0 | Dashboard figures tie to ledger; current rent vs cash received vs deposit/unallocated distinct. |
+| REP-02 | P0 | Property/period/legal owner filters apply consistently in drilldowns, CSV and PDF. |
+| REP-03 | P0 | Reconcile both channels and receiving accounts to statement; no unexplained difference; explained exceptions listed. |
+| REP-04 | P0 | Close, lock period, rollover retains debts; authorized reopen/version history and adjustments audited. |
+| OPS-01 | P0 | Restore encrypted backup to isolated environment; financial totals, files and login verified against expected snapshot. |
+| OPS-02 | P0 | Migration rehearsal and cutover window payments handled exactly once; one receipt issuer. |
+| OPS-03 | P0 | Security checks, upload validation, MFA, scoped files/exports, secret scan and monitoring pass. |
+| OPS-04 | P0 | Production deployment health, worker and job retries survive restart; no demo credentials/data. |
+| OPS-05 | P1 | Two monthly closes run independently by family; support time, collection and verification baselines measured. |
+| UX-01 | P0 | Every P0 screen has actual backend, loading/empty/error/forbidden/success states, mobile and keyboard usability. |
+| HELP-01 | P1 | Role-specific onboarding and help explain actual workflow including wrong payment, printer, offline and caretaker approval. |
+
+## Release gate sequence
+
+1. Repository baseline and requirements mapped; no destructive rewrite without review.
+2. Manual-first launch: P0 finance, identity, registry, documents, in-app/SMS and PWA tests pass; both channels configurable; actual statements reviewed; if bank API pending, clearly label manual-only and obtain client sign-off. Do not claim live KCB integration.
+3. Live automation gate: PAY-02/03 and representative real dual-channel matches, duplicate/reversal/outage checks passed with bank-approved access. Enable per-channel flags individually.
+4. Complete v1 operational gate: P1 caretaker, utility, tenant maintenance, push where supported, help and reporting accepted; verify real printers, actual devices and SMS delivery evidence. Optional features may be explicitly excluded only with recorded scope approval.
+5. Customer success gate: opening balances signed, training completed, independent two-month close, agreed support/handover and privacy requirements. Capture anonymized baseline and outcomes only with permission.
+
+For every failure record severity, reproduction, owner, mitigation, retest result and release decision. No mock success, skipped test represented as pass, or unsupported provider feature represented as live.
