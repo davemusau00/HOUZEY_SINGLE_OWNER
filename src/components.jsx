@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import {
   Bell, ChartNoAxesColumn, House, Landmark, Mails, Settings, Wallet, Wrench, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, ChevronRight, CircleAlert, CircleHelp, Copy,
-  Download, Ellipsis, FileCheck2, FileText, FolderOpen, ListChecks, Plus, Printer, ReceiptText, RotateCcw, Search, Upload, Users, X,
+  Download, Ellipsis, FileCheck2, FileText, FolderOpen, ListChecks, Plus, Printer, ReceiptText, RotateCcw, Search, Upload, UserRound, Users, X,
 } from 'lucide-react';
 
 const icons = {
@@ -9,7 +9,7 @@ const icons = {
   alert: CircleAlert, approved: FileCheck2, buildings: Building2, calendar: CalendarDays, check: Check, more: Ellipsis,
   checklist: ListChecks, chevronRight: ChevronRight, close: X, copy: Copy, document: FileText, download: Download,
   folder: FolderOpen, help: CircleHelp, left: ArrowLeft, plus: Plus, print: Printer, receipt: ReceiptText,
-  retry: RotateCcw, right: ArrowRight, search: Search, upload: Upload, users: Users,
+  retry: RotateCcw, right: ArrowRight, search: Search, upload: Upload, user: UserRound, users: Users,
 };
 
 export function Icon({ name, size = 18, ...props }) {
@@ -59,6 +59,7 @@ export function TabBar({ items, active, onChange, label = 'Sections' }) {
 
 export function Modal({ title, subtitle, icon, children, footer, onClose, size = 'normal', drawer = false }) {
   const dialog = useRef(null);
+  const backdropDown = useRef(false);
   const label = useId();
   useEffect(() => {
     const element = dialog.current;
@@ -69,14 +70,15 @@ export function Modal({ title, subtitle, icon, children, footer, onClose, size =
     focus?.focus();
     return () => {
       element.close();
-      document.body.classList.remove('has-dialog');
-      if (previous?.isConnected) previous.focus();
+      if (!document.querySelector('dialog[open]')) document.body.classList.remove('has-dialog');
+      if (previous?.isConnected && !document.querySelector('dialog[open]')) previous.focus({ preventScroll: true });
     };
   }, []);
   return <dialog
     ref={dialog} className={'dialog dialog--' + size + (drawer ? ' dialog--drawer' : '')} aria-labelledby={label}
     onCancel={(event) => { event.preventDefault(); onClose(); }}
-    onClick={(event) => { if (event.target === dialog.current) onClose(); }}>
+    onPointerDown={event => { backdropDown.current = event.target === dialog.current; }}
+    onClick={event => { if (backdropDown.current && event.target === dialog.current) onClose(); backdropDown.current = false; }}>
     <div className="dialog-shell">
       <header className="dialog-header">
         <div>{icon && <IconTile icon={icon} />}<h2 id={label}>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>

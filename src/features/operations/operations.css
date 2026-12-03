@@ -125,3 +125,12 @@ button.ops-chart-line:hover { border-color: #d1e0d0; }
   .thermal-receipt .document-table th, .thermal-receipt .document-table td { padding: .7mm; }
   .thermal-receipt footer { margin-top: 3mm; font-size: 7.5pt; text-align: center; }
 }
+
+/* Refactor slice: accessible property context and repair choices. */
+.ops-property-context { display: grid; gap: 2px; min-width: 0; }
+.ops-property-context strong { overflow-wrap: anywhere; }
+.ops-priority-choices { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.ops-priority-choices legend { font-weight: 700; margin-bottom: 6px; }
+.ops-priority-choices label { display: flex; align-items: center; gap: 10px; flex: 1 1 120px; padding: 10px 12px; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.ops-priority-choices label:has(input:checked) { border-color: #39765a; background: #e8f0e3; }
+.ops-priority-choices input { accent-color: #214b3c; }

@@ -1,0 +1,35 @@
+{
+  "fixtureOnly": true,
+  "asOf": "2026-12-03",
+  "cases": [
+    {
+      "due": "2026-12-08",
+      "issuedMinor": 1500000,
+      "verifiedAppliedMinor": 1000000,
+      "expectedDays": 5,
+      "expectedOutstandingMinor": 500000
+    },
+    {
+      "due": "2026-12-03",
+      "issuedMinor": 1500000,
+      "verifiedAppliedMinor": 0,
+      "expectedDays": 0
+    },
+    {
+      "due": "2026-11-29",
+      "issuedMinor": 1500000,
+      "verifiedAppliedMinor": 0,
+      "expectedDays": -4
+    },
+    {
+      "due": "2026-11-29",
+      "issuedMinor": 1500000,
+      "verifiedAppliedMinor": 1500000,
+      "expectedState": "settled"
+    },
+    {
+      "due": null,
+      "expectedState": "no-issued-bill"
+    }
+  ]
+}

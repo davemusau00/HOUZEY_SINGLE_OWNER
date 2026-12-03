@@ -2,6 +2,8 @@
 
 All work items are **unverified / planned** until mapped to the current repository and supported by test evidence. Do not infer completion from previous prototype screenshots. Dependencies are logical; parallelize bank onboarding, UI system, print hardware selection and baseline audit.
 
+The v0.9.5 Experience, Insights & Connect work is tracked separately in [the Slice 01 implementation status](refactor-v0.9.5/IMPLEMENTATION_STATUS.md) and its [acceptance tracker](refactor-v0.9.5/reference-pack/acceptance_tracker.csv). Slice 01 has local unit and browser evidence on a dedicated branch; it is not merged, deployed or accepted as a production release. E02 shared controls is the next proposed slice.
+
 | Epic | Priority | Deliverable | Dependencies | Acceptance IDs | Status |
 |---|---|---|---|---|---|
 | E00 | P0 | Repo audit, build/test baseline, route inventory, reusable component map, migration strategy | Source checkout | UX-01 | Local baseline verified |

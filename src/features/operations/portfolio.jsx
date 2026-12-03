@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Icon, TabBar, Tag } from '../../components.jsx';
+import { DueBucketBar } from '../../ui/DueBucketBar.jsx';
 import { dayLabel, kes, periodLabel, stageName } from '../../lib/format.mjs';
 import { downloadCSV } from '../../lib/download.mjs';
 import { Field, MoneyMetrics, Panel, PropertyPicker, Table } from './forms.jsx';
 import { ReceiptActions } from '../documents.jsx';
+import { dueBuckets, rowsInDueBucket } from '../../../shared/due-intelligence.mjs';
 
 const headings = {
   today: ['Today', 'Your property portfolio and work that needs attention.'],
@@ -85,11 +87,14 @@ function DocumentIndex({ model, openBook, print, billsOnly = false }) {
 function Reports({ model, change, openBook, go, print }) {
   const [tab, setTab] = useState('Collections');
   const [age, setAge] = useState('All overdue');
+  const [dueBucket, setDueBucket] = useState(null);
+  useEffect(() => setDueBucket(null), [model.period, model.selectedProperty, model.selectedOwner]);
   const tabs = ['Collections', 'Arrears', 'Accounts', 'Occupancy', 'Owner position'];
   const ageing = ['1–30 days', '31–60 days', '61–90 days', '91+ days'];
   const band = days => days <= 30 ? ageing[0] : days <= 60 ? ageing[1] : days <= 90 ? ageing[2] : ageing[3];
-  const due = age === 'Due today or later' ? model.outstanding.filter(row => row.days <= 0)
-    : model.arrears.filter(row => age === 'All overdue' || band(row.days) === age);
+  const due = dueBucket ? rowsInDueBucket(model.outstanding, model.asOf, dueBucket)
+    : age === 'Due today or later' ? model.outstanding.filter(row => row.days <= 0)
+      : model.arrears.filter(row => age === 'All overdue' || band(row.days) === age);
   const days = new Map();
   const totals = model.totals;
   for (const row of model.receipts) days.set(row.date, (days.get(row.date) ?? 0) + row.amount);
@@ -106,10 +111,12 @@ function Reports({ model, change, openBook, go, print }) {
         open: () => openBook(row.bookId, 'documents', 'receipt-' + row.id) })),
     },
     Arrears: {
-      subtitle: age,
-      labels: ['Bill', 'Property', 'Unit', 'Due date', 'Days overdue', 'Due', 'Disputed'],
+      subtitle: dueBucket ? (dueBuckets.find(row => row.id === dueBucket)?.label ?? age) : age,
+      labels: ['Bill', 'Property', 'Unit', 'Due date', 'Due status', 'Due', 'Disputed'],
       amounts: [5, 6],
-      entries: due.map(row => ({ id: row.bookId + row.id, cells: [row.id, row.property, row.unit, row.due, Math.max(0, row.days), row.amount, row.disputed],
+      entries: due.map(row => ({ id: row.bookId + row.id, cells: [row.id, row.property, row.unit, row.due,
+        row.days > 0 ? row.days + (row.days === 1 ? ' day overdue' : ' days overdue') : row.days < 0 ?
+          Math.abs(row.days) + (row.days === -1 ? ' day until due' : ' days until due') : 'Due today', row.amount, row.disputed],
         open: () => openBook(row.bookId, 'documents', 'bill-' + row.id) })),
     },
     Accounts: {
@@ -154,11 +161,15 @@ function Reports({ model, change, openBook, go, print }) {
       <Panel title="Rent applied across months"><Chart label="Monthly rent collected" rows={model.trend.map(row => ({ period: row.period,
         label: periodLabel(row.period), value: row.collected }))} onSelect={row => change({ period: row.period })} /></Panel>
     </>}
+    {tab === 'Arrears' && <Panel title="Due-date outlook" subtitle={'Outstanding issued charges as of ' + dayLabel(model.asOf)}>
+      <DueBucketBar rows={model.outstanding} asOf={model.asOf} selected={dueBucket}
+        onSelect={bucket => { setDueBucket(bucket); setAge('All overdue'); }} />
+    </Panel>}
     {tab === 'Arrears' && <Panel title="Arrears ageing" subtitle="Overdue balances by days since the original due date.">
       <Chart label="Arrears ageing by amount" rows={ageing.map(label => ({ label,
-        value: model.arrears.filter(row => band(row.days) === label).reduce((sum, row) => sum + row.amount, 0) }))} onSelect={row => setAge(row.label)} />
-      <div className="inline"><Button tone={age === 'All overdue' ? 'primary' : 'ghost'} onClick={() => setAge('All overdue')}>All overdue · {kes(totals.overdue)}</Button>
-        <Button tone={age === 'Due today or later' ? 'primary' : 'ghost'} onClick={() => setAge('Due today or later')}>Due today or later · {kes(totals.notOverdue)}</Button></div>
+        value: model.arrears.filter(row => band(row.days) === label).reduce((sum, row) => sum + row.amount, 0) }))} onSelect={row => { setDueBucket(null); setAge(row.label); }} />
+      <div className="inline"><Button tone={age === 'All overdue' && !dueBucket ? 'primary' : 'ghost'} onClick={() => { setDueBucket(null); setAge('All overdue'); }}>All overdue · {kes(totals.overdue)}</Button>
+        <Button tone={age === 'Due today or later' && !dueBucket ? 'primary' : 'ghost'} onClick={() => { setDueBucket(null); setAge('Due today or later'); }}>Due today or later · {kes(totals.notOverdue)}</Button></div>
     </Panel>}
     <Panel title={tab} subtitle={report.subtitle} action={<div className="inline">
       <Button icon="download" disabled={!report.entries.length} onClick={() => downloadCSV('houzey-' + tabId + '-' + model.period + '.csv', labels,

@@ -10,6 +10,12 @@ The matrix remains the requirements inventory. Cases are unexecuted unless the r
 - `OPS-04` release health evidence: production service active, public `/ready` HTTP 200, push key loaded as a systemd credential, no startup warning that push was unavailable, and no change to the Houzey Nginx site configuration. All 26 preexisting containers and 15 Docker networks remained present. The full `OPS-04` recovery/retry scenario remains pending.
 - All other acceptance cases remain open unless their own test evidence is recorded. Tenant, owner and operator participation, actual KCB onboarding, SMS, printers, and production-device push opt-in remain outstanding where applicable.
 
+## Local candidate evidence — v0.9.5 Experience Slice 01
+
+This is local branch evidence, not a production release sign-off. Source base: `87b56877c04c655aa9e0ea1cc0a77b2289148fb4` (`main`); branch: `refactor/v0.9.5-experience`. Baseline `npm run verify` passed 49 tests, the production build and compiled smoke check. After Slice 01, `npm run verify` passed 59 tests, the production build and compiled smoke check. `npm run test:e2e` passed five Microsoft Edge browser scenarios against the in-memory phone rehearsal. `npm audit --audit-level=low` reported zero vulnerabilities. Environment: Node.js 26.5.0, npm 11.17.0, Windows, Microsoft Edge.
+
+The end-to-end tests cover overlay position/dismissal and browser history, preservation of unsaved password fields, single-property repair context and persisted urgent repair creation, arrears-bucket row filtering, and horizontal overflow at 320, 360, 390, 412, 768, 1024 and 1440 CSS pixels. Unit coverage includes due-date boundaries, date-only/leap-day behavior, settled/unknown balances and due-bucket count/amount reconciliation. Screenshots and detailed scope are in [the v0.9.5 implementation status](refactor-v0.9.5/IMPLEMENTATION_STATUS.md). This does not validate physical Android, Safari, assistive technology, production data, live push delivery, KCB, SMS or printer hardware; those acceptance cases remain open.
+
 ## Manual-first production launch scope
 
 The owner approved production HTTPS, individually invited tenants and use of real property and finance records in manual mode. The owner enters the records after activation. Use the [deployment runbook](PRODUCTION_DEPLOYMENT.md) and [production onboarding guide](OPERATOR_GUIDE.md#production-onboarding).

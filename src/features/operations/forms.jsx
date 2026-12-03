@@ -103,6 +103,7 @@ export function Timeline({ rows, publicOnly = false, translate }) {
 }
 
 export function PropertyPicker({ properties, selected, choose, optional = false }) {
+  if (!optional && properties.length === 1) return <div className="ops-property-context"><small className="muted">Property</small><strong>{properties[0].name}</strong></div>;
   return <label className="pilot-field ops-property-picker"><span>Property</span><select value={selected ?? ''} onChange={event => choose(event.target.value)}>
     {optional && <option value="">All properties</option>}{properties.map(property => <option key={property.id} value={property.id}>{property.name}</option>)}
   </select></label>;

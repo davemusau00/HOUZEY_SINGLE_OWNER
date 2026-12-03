@@ -6,4 +6,6 @@ dist/
 .openai/*.local.*
 *.log
 .houzey-local/
+test-results/
+playwright-report/
 

@@ -1,0 +1,10 @@
+.due-buckets-total { display: grid; gap: 5px; background: #193f32; color: #fff; border-radius: 16px; padding: 20px; }
+.due-buckets-total small { color: #d3e4d5; }
+.due-buckets-total strong { font-size: clamp(1.6rem, 5vw, 2.2rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.due-bucket { display: grid; gap: 5px; width: 100%; padding: 8px 0; border: 0; border-radius: 6px; color: inherit; background: transparent; text-align: left; cursor: pointer; }
+.due-bucket:hover, .due-bucket[aria-pressed="true"] { background: #edf2eb; }
+.due-bucket:focus-visible { outline: 3px solid #39765a; outline-offset: 2px; }
+.due-bucket-heading { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+.due-bucket strong { font-variant-numeric: tabular-nums; }
+.due-bucket-track { display: block; height: 9px; background: #e4e9e0; overflow: hidden; border-radius: 12px; }
+.due-bucket-track > span { display: block; height: 100%; border-radius: 12px; }

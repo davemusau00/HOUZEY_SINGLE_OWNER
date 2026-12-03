@@ -17,7 +17,7 @@ const auditLabels = {
   suspend: 'Account suspended', restore: 'Account restored',
 };
 
-export function SessionList({ sessionEnded }) {
+export function SessionList({ sessionEnded, onPending }) {
   const [busy, setBusy] = useState(false);
   const model = useResource('/auth/sessions');
   return <div className="stack-tight">
@@ -28,9 +28,9 @@ export function SessionList({ sessionEnded }) {
         <small>Signed in {dateTime(row.createdAt)} EAT · Expires {dateTime(row.expiresAt)} EAT</small></div>
     </li>)}</ul>}
     <CommandForm label="Sign out everywhere" busy={busy} run={async input => {
-      setBusy(true);
+      setBusy(true); onPending?.(true);
       try { await sendJSON('/auth/logout-all', input); sessionEnded('You are signed out on all devices.'); return true; }
-      finally { setBusy(false); }
+      finally { setBusy(false); onPending?.(false); }
     }}>
       <PasswordField name="currentPassword" label="Confirm your current password" />
     </CommandForm>

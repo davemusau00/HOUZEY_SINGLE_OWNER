@@ -68,6 +68,14 @@
   }
 }
 
+@media screen and (max-width: 360px) {
+  .pilot-top-inner { gap: 6px; }
+  .pilot-top-actions { gap: 2px; }
+  .pilot-top-actions .pilot-tool-button,
+  .pilot-top-actions .pilot-account-button { min-width: 30px; padding-inline: 4px; }
+  .pilot-brand .brand-suffix { display: none; }
+}
+
 @media print {
   .pilot-layout dialog { display: none !important; }
 }

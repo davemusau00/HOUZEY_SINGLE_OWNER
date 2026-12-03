@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button } from '../../components.jsx';
+import { Button, TabBar } from '../../components.jsx';
 import { unitName } from '../../../shared/operations.mjs';
 import { dayLabel } from '../../lib/format.mjs';
 import { CommandForm, Field, Note, Panel, Reveal, Select, Status, Timeline, unitOptions } from './forms.jsx';
@@ -17,7 +17,9 @@ export function RepairRequest({ model, send, busy, tenant, t = value => value, s
   return <CommandForm label={t('Submit repair request')} busy={busy} run={input => send('repair-create', input)} saveDraft={saveDraft} submitDisabled={offline}>
     {!tenant && <Select name="unit" label={t('Unit')} items={unitOptions(model.units)} />}
     <Field name="title" label={t('Repair title')} maxLength={100} />
-    <Select name="priority" label={t('Priority')} items={[[ 'normal', t('Normal')], ['urgent', t('Urgent')]]} defaultValue="normal" placeholder={null} />
+    <fieldset className="ops-priority-choices"><legend>{t('Priority')}</legend>
+      {[['normal', t('Normal')], ['urgent', t('Urgent')]].map(([value, label]) => <label key={value}><input type="radio" name="priority" value={value} defaultChecked={value === 'normal'} required />{label}</label>)}
+    </fieldset>
     <Note name="detail" label={t('Describe the problem')} />
   </CommandForm>;
 }
@@ -61,8 +63,7 @@ export function Repairs({ model, send, busy, target, t = value => value, drafts,
     <Panel title={t(tenant ? 'Your repair requests' : field ? 'Assigned jobs' : 'Repairs')} subtitle={tenant ? undefined : t('Open a job to see its work and handover history.')}>
       {(tenant || model.units.length > 0) && <Reveal label={t('Request a repair')} id="new-repair"><RepairRequest model={model} send={send} busy={busy} tenant={tenant} t={t} offline={drafts?.online === false}
         saveDraft={field && drafts ? input => drafts.save('repair-create', input) : undefined} /></Reveal>}
-      <Select name="status" label={t('Show repairs')} items={[[ 'open', t('Open')], ['closed', t('Closed')], ['all', t('All')]]}
-        value={filter} placeholder={null} onChange={event => setFilter(event.target.value)} />
+      <TabBar label={t('Show repairs')} items={[{ id: 'open', label: t('Open') }, { id: 'closed', label: t('Closed') }, { id: 'all', label: t('All') }]} active={filter} onChange={setFilter} />
       {selected.map(record => <RepairRecord key={record.id} model={model} record={record} send={send} busy={busy} target={target} t={t} drafts={drafts} />)}
       {!selected.length && <p className="muted">{t('No repairs in this view.')}</p>}
     </Panel>

@@ -1,10 +1,12 @@
 # HOUZEY ERP operator guide
 
-Version 0.9 · Property operations and books. See the [finance and operations handoff](FINANCE_RELEASE.md) for transaction examples and [account access](ACCOUNT_ACCESS.md) for phone account setup and recovery.
+Version 0.9.5 · Property operations and books. See the [finance and operations handoff](FINANCE_RELEASE.md) for transaction examples and [account access](ACCOUNT_ACCESS.md) for phone account setup and recovery.
 
 Use Today for portfolio work and Property books to prepare or review a reporting month. The **Help** button opens the Help Center. The **Search** button finds books and their supporting records. Both are in the desk header. On a narrow screen they appear as a help icon and a magnifying glass.
 
 On a phone, use **Today**, **Properties**, **Payments**, and **Queue** in the bottom bar. **More** opens the rest of your workspace, including **Property settings** and **Login accounts** when you have access. On desktop, use the sidebar. You can also open **Property settings** from an authorized property overview. Select a property, then open **PayBill channels**, **Integrations**, **Billing policy**, or **Property access**.
+
+Select your account button in the top bar to open **My HOUZEY account**. On desktop it opens a menu without moving the page; on a phone it opens a bottom sheet. **Personal information**, **Notifications**, **Change password**, **Active sessions**, **Help & support** and **Sign out** open from that menu as separate actions. Password edits ask you before discarding unsaved values. The account menu is for your sign-in and device settings; property configuration remains under **Property settings**. Tenants use the same sign-in address and see their scoped **Tenant portal** after their property access is activated.
 
 Tenants use the same sign-in address. Once you activate their tenancy access, they land in **Tenant portal**. **Rent** shows their balance and payment instructions and links to **Report a payment** and **Request a repair**. **History** shows receipts and notices. **Statements** and **Help** are also available from the tenant's phone menu.
 
@@ -162,7 +164,7 @@ Push alerts contain a generic message. Open the alert to read the message or not
 
 ## 13. Review reports and print documents
 
-Use **Reports** to filter by property, legal owner and month. Select an arrears band to list bills, a monthly trend bar to change the month, or a row to open its source. Export the active report as CSV or print an A4 copy. Open books show verified activity and a working reconciliation. Approved financial figures use the approved snapshot.
+Use **Reports** to filter by property, legal owner and month. Under **Arrears**, the due-date outlook groups outstanding issued bills by days until or after each original due date. Switch between total amount and bill count. Select a bucket to filter the same report table to its supporting bills; select it again to clear the filter. The chart uses the reporting snapshot and does not send reminders or change a balance. The separate arrears-ageing report keeps its existing age bands. You can also select an arrears band to list bills, a monthly trend bar to change the month, or a row to open its source. Export the active report as CSV or print an A4 copy. Open books show verified activity and a working reconciliation. Approved financial figures use the approved snapshot.
 
 Use **Documents** to find a bill, receipt or statement. Open the book and choose Print, or print the receipt from the tenant’s History. Select **Print 80 mm** for a compact receipt. Choose the paper size and 100% scaling in the printer dialog. Choose **Save as PDF** when you need an electronic copy. A later request keeps the receipt number and adds **Copy**.
 

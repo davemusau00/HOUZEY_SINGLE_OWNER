@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { learningStatus, orientation } from '../shared/help-content.mjs';
-import { staffRoles } from '../shared/operations.mjs';
+import { staffRoles, roles } from '../shared/operations.mjs';
 import { flushSync } from 'react-dom';
 import { Brand, Button, Icon, Modal } from './components.jsx';
 import BookView from './features/books/BookView.jsx';
@@ -18,10 +18,11 @@ import { request, sendJSON } from './lib/api.mjs';
 import { useOnline, useResource } from './lib/useResource.js';
 import { pruneFieldDrafts } from './lib/field-drafts.js';
 import { messageNotificationId, messageNotificationRoute, unsubscribeDevicePush } from './lib/message-notifications.mjs';
-import SignIn, { PasswordField } from './features/auth/SignIn.jsx';
-import Accounts, { SessionList } from './features/auth/Accounts.jsx';
+import SignIn from './features/auth/SignIn.jsx';
+import Accounts from './features/auth/Accounts.jsx';
+import AccountMenu from './shell/AccountMenu.jsx';
+import { useShellOverlay } from './shell/useShellOverlay.js';
 import MessagePushSettings from './features/auth/MessagePushSettings.jsx';
-import { CommandForm, Reveal } from './features/operations/forms.jsx';
 import './features/books/books.css';
 import './features/books/help.css';
 import './features/operations/operations.css';
@@ -77,49 +78,6 @@ function routeURL({ view, id, scope, period, target, tab, section, owner }) {
   if (target) params.set('target', target);
   if (tab) params.set('tab', tab);
   return params.size ? '/?' + params : '/';
-}
-
-function AccountPanel({ account, install, signOut, sessionEnded, openPushSettings }) {
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [sessionsOpen, setSessionsOpen] = useState(false);
-  return <section className="card card-pad stack-tight">
-    <h2>My HOUZEY account</h2>
-    {account.phone ? <p>{account.phone}</p> : <p className="muted">Give this ID to your property operator when they set up your access.</p>}
-    {account.mode !== 'phone' && <code className="wrap-anywhere">{account.id}</code>}
-    <Button className="pilot-copy" icon="copy" onClick={async () => {
-      try { await navigator.clipboard.writeText(account.id); setNotice('Account ID copied.'); }
-      catch { setNotice('Select the account ID to copy it.'); }
-    }}>Copy account ID</Button>
-    {account.mode === 'phone' && <>
-      <Button className="pilot-copy" icon="bell" onClick={openPushSettings}>Push notifications on this device</Button>
-      <Reveal label="Change password">
-        <CommandForm label="Save new password" busy={busy} run={async input => {
-          setBusy(true);
-          try { await sendJSON('/auth/change-password', input); sessionEnded('Password updated. Sign in again.'); return true; }
-          finally { setBusy(false); }
-        }}>
-          <PasswordField name="currentPassword" label="Current password" />
-          <PasswordField name="password" label="New password" purpose="new-password" />
-          <PasswordField name="confirmation" label="Confirm new password" purpose="new-password" />
-          <p className="muted">Use at least 15 characters. Changing your password signs you out on all devices.</p>
-        </CommandForm>
-      </Reveal>
-      <details className="pilot-disclosure" onToggle={event => setSessionsOpen(event.currentTarget.open)}>
-        <summary>Active sessions</summary>
-        {sessionsOpen && <SessionList sessionEnded={sessionEnded} />}
-      </details>
-      <Button className="pilot-copy" disabled={busy} onClick={async () => {
-        setBusy(true);
-        try { await signOut(); }
-        catch (error) { setNotice(error.message); }
-        finally { setBusy(false); }
-      }}>Sign out</Button>
-    </>}
-    {notice && <p role="status">{notice}</p>}
-    {install ? <Button icon="download" className="pilot-copy" onClick={install}>Install HOUZEY</Button>
-      : <p className="muted">To use HOUZEY from your home screen, open your browser’s install or Add to Home Screen menu.</p>}
-  </section>;
 }
 
 export default function App() {
@@ -195,8 +153,9 @@ function Workspace({ account, signOut, sessionEnded }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
   const [status, setStatus] = useState('');
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [dialog, setDialog] = useState(null);
+  const overlay = useShellOverlay();
+  const { dialog, setDialog } = overlay;
+  const accountAnchor = useRef(null);
   const [focus, setFocus] = useState(null);
   const [tour, setTour] = useState(null);
   const [savedProgress, setSavedProgress] = useState([]);
@@ -238,7 +197,7 @@ function Workspace({ account, signOut, sessionEnded }) {
     window.history.replaceState(null, '', routeURL(next));
     setRoute(next);
     setStatus(destination ? '' : 'This notification is unavailable for your account. Open Notifications to see your current alerts.');
-    setDialog(null);
+    overlay.reset();
   }, [route.notice, workspace, desk.loading, desk.error]);
 
   useEffect(() => {
@@ -262,11 +221,11 @@ function Workspace({ account, signOut, sessionEnded }) {
 
   useEffect(() => {
     const restore = () => {
+      if (overlay.handlePop()) return;
       const next = locationRoute();
       setRoute(next);
       setStatus('');
       setFailure(null);
-      setDialog(null);
       setFocus(next.view === 'book' && next.section ? { bookId: next.id, section: next.section, record: next.target } : null);
     };
     window.addEventListener('popstate', restore);
@@ -305,11 +264,10 @@ function Workspace({ account, signOut, sessionEnded }) {
 
   function go(next, { keepStatus = false, target = null } = {}) {
     const url = routeURL(next);
-    if (location.pathname + location.search !== url) window.history.pushState(null, '', url);
+    if (!overlay.navigate(url)) return;
     setRoute(next);
     setFailure(null);
     if (!keepStatus) setStatus('');
-    setDialog(null);
     setFocus(target);
     setDocumentToPrint(null);
   }
@@ -321,7 +279,6 @@ function Workspace({ account, signOut, sessionEnded }) {
     const available = operationalViews.includes(view) ? operationalProperties(workspace, view) :
       portfolioViews.includes(view) ? workspace.properties.filter(property => staffRoles.includes(property.role)) : [];
     const scope = available.some(property => property.id === selectedProperty) ? selectedProperty : null;
-    setProfileOpen(false);
     go({ view, scope }, { target: { main: true } });
   }
 
@@ -475,8 +432,8 @@ function Workspace({ account, signOut, sessionEnded }) {
         <Button className="pilot-tool-button ops-bell" tone="ghost" icon="bell" aria-label={unread ? unread + ' unread notifications' : 'Notifications'} onClick={() => setDialog({ kind: 'alerts' })}>
           {unread > 0 && <span className="ops-count" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}</Button>
         <Button className="pilot-tool-button" icon="help" ref={helpButton} aria-label="Help Center" onClick={() => help()}><span className="pilot-toolbar-label">Help</span></Button>
-        <Button className="pilot-account-button" icon="users" aria-label="My HOUZEY account" aria-expanded={profileOpen}
-          onClick={() => setProfileOpen(value => !value)}><span className="pilot-toolbar-label">{account.name || 'My account'}</span></Button>
+        <Button ref={accountAnchor} className="pilot-account-button" icon="user" aria-label="My HOUZEY account" aria-haspopup="dialog" aria-expanded={dialog?.kind === 'account'}
+          onClick={() => setDialog(dialog?.kind === 'account' ? null : { kind: 'account', section: 'menu' })}><span className="pilot-toolbar-label">{account.name || 'My account'}</span></Button>
       </div>}
     </div></header>
 
@@ -485,9 +442,6 @@ function Workspace({ account, signOut, sessionEnded }) {
         busy={busy} tenantMobileNav={tenantMobileNav} moreOpen={dialog?.kind === 'navigation'}
         openMore={() => setDialog({ kind: 'navigation' })} closeMore={closeDialog} />
       <div className="pilot-main stack" tabIndex={-1} ref={mainContent}>
-        {profileOpen && account && <AccountPanel account={account} signOut={signOut} sessionEnded={sessionEnded} openPushSettings={openPushSettings} install={installPrompt && (async () => {
-          try { await installPrompt.prompt(); } finally { setInstallPrompt(null); }
-        })} />}
         {!online && <p className="pilot-info" role="status">You’re offline. Displayed records may be out of date. Reconnect before sending changes.</p>}
         {error && <div className="pilot-alert" role="alert" tabIndex={-1} ref={errorPanel}><Icon name="alert" /><div><strong>{error.message}</strong>
           {Array.isArray(error.details) && <ul>{error.details.map(message => <li key={message}>{message}</li>)}</ul>}
@@ -565,6 +519,13 @@ function Workspace({ account, signOut, sessionEnded }) {
 
     {tour && <TourCard key={tour.id} tour={tour} progress={progress} save={saveLearning} book={book}
       close={() => { setTour(null); setFocus({}); }} openGuide={help} />}
+    {dialog?.kind === 'account' && <AccountMenu key={dialog.section} account={account} anchor={accountAnchor} section={dialog.section}
+      context={picked ? [roles[picked.role], picked.name].filter(Boolean).join(' � ') : workspace?.staff ? 'Management workspace' : undefined}
+      open={section => setDialog({ kind: 'account', section })} close={closeDialog} closeMenu={overlay.closeAccountMenu}
+      setDirty={overlay.setDirty} setLocked={overlay.setLocked} signOut={signOut} sessionEnded={sessionEnded}
+      openPushSettings={openPushSettings} help={() => help()} install={installPrompt && (async () => {
+        try { await installPrompt.prompt(); } finally { setInstallPrompt(null); }
+      })} />}
     {dialog?.kind === 'help' && <HelpCenter initial={dialog} close={closeDialog} book={book} progress={progress} recommend={recommend} save={saveLearning}
       jump={section => { closeDialog(); setFocus({ section }); }} onTour={selected => { setTour(selected); closeDialog(); }} onOrientation={orientationDialog}
       learningError={learning.error} retry={() => setLearningRevision(value => value + 1)} />}

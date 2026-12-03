@@ -1,4 +1,4 @@
-# HOUZEY ERP v0.9.4
+# HOUZEY ERP v0.9.5
 
 HOUZEY is a property operations and finance workspace for Kenyan residential agencies and owner-operators. Staff run tenancies, repairs, communications and monthly books. Tenants, owners, delegated owners and caretakers sign in to property-scoped portals. The same API serves local SQLite and the hosted D1 database.
 
@@ -34,6 +34,10 @@ npm start
 ```
 
 `verify` runs the application tests, builds the Vite client and Worker, and checks the compiled release against a disposable database. `npm run dev` uses the same API with a local SQLite file. See [.env.example](.env.example) for local overrides.
+
+Run `npm run test:e2e` to build and exercise the account overlay, mobile account sheet, report due-bucket drill-down, scoped repair form and responsive shell in Microsoft Edge. The suite creates fictional records in an in-memory SQLite rehearsal and does not use the normal local workspace database.
+
+The v0.9.5 Slice 01 implementation, acceptance evidence, screenshots and remaining roadmap are documented in [the refactor status](docs/refactor-v0.9.5/IMPLEMENTATION_STATUS.md). The original proposal and full roadmap are retained in [the reference pack](docs/refactor-v0.9.5/reference-pack/README.md).
 
 ## Work in HOUZEY
 
