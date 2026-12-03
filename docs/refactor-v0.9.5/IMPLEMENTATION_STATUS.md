@@ -1,6 +1,6 @@
 # v0.9.5 Experience, Insights & Connect — Slice 01
 
-**Status:** integrated and locally verified on `refactor/v0.9.5-experience`. This is a development candidate, not a production release.
+**Status:** integrated and locally verified at source commit `4e508d723cf3cbb8c1fb978f4e8627887e82d0cf` on `refactor/v0.9.5-experience`. This is a development candidate, not a production release.
 
 **Date:** 4 December 2026 (Africa/Nairobi)
 
@@ -8,6 +8,7 @@
 
 - Original branch and baseline: `main`, `87b56877c04c655aa9e0ea1cc0a77b2289148fb4` (HOUZEY ERP v0.9.4).
 - Integration branch: `refactor/v0.9.5-experience`, created in a separate worktree so the original checkout and its untracked supplied package remain untouched.
+- Verified implementation commit: `4e508d723cf3cbb8c1fb978f4e8627887e82d0cf`.
 - The guarded package preflight refused the original checkout because the package directory was itself untracked. The same source-anchor check and patch were run successfully in the clean worktree at the exact baseline. No source anchor was bypassed.
 - The supplied package was integrated into the existing React, Vite, Node and SQLite application. No nested app/package archive is committed.
 
@@ -35,7 +36,7 @@ Environment: Windows, Node.js 26.5.0, npm 11.17.0, Microsoft Edge, isolated loca
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Baseline `npm run verify` at source commit | 49 tests passed, production build passed, compiled smoke passed | Baseline run recorded before patch |
-| Integrated `npm run verify` | 59 tests passed, production build passed, compiled smoke passed | Re-run on the final source candidate before commit |
+| Integrated `npm run verify` | 59 tests passed, production build passed, compiled smoke passed | Verified against implementation commit `4e508d723cf3cbb8c1fb978f4e8627887e82d0cf` |
 | `npm run test:e2e` | 5 browser scenarios passed in Microsoft Edge | `tests/e2e/slice01.spec.mjs` and screenshots below |
 | `npm audit --audit-level=low` | 0 vulnerabilities | Dependency audit on this branch |
 | Database/schema | No application schema changes | Source diff; isolated `:memory:` rehearsal |

@@ -1,3 +1,3 @@
 HOUZEY ERP 0.9.5 | Experience and Insights Slice 01 candidate
-Source base: 87b56877c04c655aa9e0ea1cc0a77b2289148fb4 on main; development branch: refactor/v0.9.5-experience.
+Source base: 87b56877c04c655aa9e0ea1cc0a77b2289148fb4 on main; verified implementation commit: 4e508d723cf3cbb8c1fb978f4e8627887e82d0cf on refactor/v0.9.5-experience.
 Local validation on Node.js 26.5.0 and npm 11.17.0: baseline 49 tests; integrated 59 tests, build and compiled smoke passed; five Edge E2E tests passed; npm audit reported zero vulnerabilities. See docs/refactor-v0.9.5/IMPLEMENTATION_STATUS.md. Not merged or deployed.
