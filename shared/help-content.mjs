@@ -250,13 +250,15 @@ export const guides = [
     keywords: 'water electricity meter reading inspection utility unit caretaker consumption usage',
   },
   {
-    id: 'configure-paybill', version: 1, target: 'ops-settings', title: 'Set up and verify a PayBill channel',
+    id: 'configure-paybill', version: 2, target: 'ops-settings', title: 'Set up and verify a PayBill channel',
     summary: 'Publish exact payment instructions and account fields for the right tenancies.',
     who: 'The property operator or finance proposes a change. A separate operator or finance user approves the destination.',
     prepare: 'Confirmed PayBill number, legal account holder, masked account reference and the exact account field tenants should enter.',
     steps: [
       'In Property settings → PayBill channels, add a channel. Select an existing receiving account if it already collects for a different PayBill.',
-      'Choose each tenancy that uses this channel, or set it as the default for unassigned tenancies. Send the proposal for review.',
+      'For lease or fixed mode, choose assigned tenancies or set a default as appropriate. Send the proposal for review.',
+      'For structured references, use the approved {account_prefix}#{building_code}{house_number} template. Enter registered house numbers as text, assign explicit codes to existing blocks, and leave a new structured channel unassigned.',
+      'Use Bulk reference migration to preview, select ready tenancies and submit a digest-bound proposal. A separate reviewer checks it again before any tenant instructions change. If the same receiving account is used across properties, reuse its shared account key.',
       'Use a separate finance or operator account to compare the change with the source instructions and approve it.',
       'Check the tenant portal. When a payment arrives via another channel, record the reported destination and verify the actual receiving record in Payments.',
     ],

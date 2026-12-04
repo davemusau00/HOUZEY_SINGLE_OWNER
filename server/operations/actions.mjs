@@ -6,7 +6,8 @@ import { addUnit, commitRegisterImport, filedRegister, mergeRegister, sameUnitLo
 import { applyUnitCheck } from './census.mjs';
 import { applyChecklist } from './checklists.mjs';
 import { applyExpenseRequest } from './expense-requests.mjs';
-import { applyCollection, reportedChannel, verifiedChannel } from './collections.mjs';
+import { applyCollection, reportedChannel, verifiedChannel, onboardingCollection, initialCollectionMapping, tenantDestination } from './collections.mjs';
+import { canonicalCollectionReference, collectionReferenceScope, validateCollectionReference } from '../../shared/collection-reference.mjs';
 import { applyKcbOnboarding, kcbOnboardingAction } from './integrations.mjs';
 import { applyMeterReading } from './meters.mjs';
 import { applyBillingPolicy } from './billing-policy.mjs';
@@ -48,13 +49,20 @@ function leaseTerm(input, defaults = {}) {
     rent: money(input.rent ?? defaults.rent, 'the rent', 1),
     water: money(input.water ?? defaults.water ?? 0, 'the utility charge'),
     deposit: money(input.deposit ?? defaults.deposit ?? 0, 'the deposit'),
-    reference: code(input.reference ?? defaults.reference, 'the collection reference', 80),
+    reference: validateCollectionReference(input.reference ?? defaults.reference, 'the collection reference', 80),
   };
 }
 
-function checkTerm(data, unit, next, omit) {
-  requireInput(!data.tenancies.some(lease => lease.terms.some(term => term !== omit &&
-    (lease.unit === unit || term.reference.toUpperCase() === next.reference) && overlaps(term, next.start, next.end))),
+function checkTerm(data, unit, next, omit, nextDestination, propertyName) {
+  requireInput(!data.tenancies.some(lease => lease.terms.some(term => {
+    if (term === omit || !overlaps(term, next.start, next.end)) return false;
+    if (lease.unit === unit) return true;
+    if (canonicalCollectionReference(term.reference) !== canonicalCollectionReference(next.reference)) return false;
+    const overlapStart = term.start > next.start ? term.start : next.start;
+    const leaseAtDate = tenantDestination(data.collection, lease, data.units.find(row => row.id === lease.unit), propertyName, overlapStart);
+    if (!leaseAtDate || !nextDestination) return true;
+    return collectionReferenceScope(leaseAtDate) === collectionReferenceScope(nextDestination);
+  })),
   'A lease or collection reference already covers part of that period.');
 }
 
@@ -113,6 +121,12 @@ export async function applyOperation(db, ctx, action, input, at) {
       const before = input.id ? find(data.units, input.id) : null;
       requireInput(!input.id || before, 'This unit is unavailable.', 404);
       const details = unitDetails(input, before);
+      if (before && (before.block !== details.block || before.houseNumber !== details.houseNumber)) {
+        const activeStructuredLease = data.tenancies.some(lease => lease.unit === before.id &&
+          lease.terms.some(term => !term.end || term.end > todayInKenya()) &&
+          (lease.collectionReferences ?? []).some(row => row.status === 'approved' && row.destination?.referenceMode === 'structured'));
+        requireInput(!activeStructuredLease, 'This unit has an approved structured payment reference. Propose an effective-dated reference change before changing its building or house number.', 409);
+      }
       requireInput(!data.units.some(unit => unit !== before && sameUnitLocation(unit, details)),
         'This unit label is already used in that block.');
       const rent = input.rent === null ? null : money(input.rent, 'the usual rent');
@@ -145,11 +159,17 @@ export async function applyOperation(db, ctx, action, input, at) {
     }
     case 'lease-create': {
       allowed(member, walkRoles);
-      requireInput(find(data.units, input.unit), 'Choose an existing unit.');
-      const term = leaseTerm(input);
-      checkTerm(data, input.unit, term);
-      const row = { id: uuid(), unit: input.unit, name: text(input.name, 'the tenant name', 90),
+      if (input.channel) allowed(member, moneyRoles);
+      const unit = find(data.units, input.unit);
+      requireInput(unit, 'Choose an existing unit.');
+      const id = uuid();
+      const prepared = onboardingCollection(data.collection, unit, input,
+        { id, unit: unit.id, terms: [] }, input, config.property);
+      const term = leaseTerm({ ...input, reference: prepared.reference });
+      checkTerm(data, input.unit, term, null, prepared.destination, config.property);
+      const row = { id, unit: input.unit, name: text(input.name, 'the tenant name', 90),
         contact: text(input.contact, 'the verified contact reference', 128), locale: locale(input.locale), movedOut: null, terms: [term] };
+      initialCollectionMapping(row, prepared.channel, prepared.destination, term, at);
       data.tenancies.push(row);
       return { summary: 'Tenancy recorded', target: row.id };
     }
@@ -159,10 +179,17 @@ export async function applyOperation(db, ctx, action, input, at) {
       requireInput(lease && !lease.movedOut, 'Choose a tenancy that has not moved out.');
       const previous = lease.terms.at(-1);
       const next = leaseTerm(input, previous);
+      requireInput(canonicalCollectionReference(next.reference) === canonicalCollectionReference(previous.reference),
+        'Use the independently reviewed payment reference override to change a tenancy destination.');
       requireInput(next.start > previous.start && (!previous.end || next.start === previous.end), 'The renewal must start at the previous term’s end.');
-      checkTerm(data, lease.unit, next, previous);
+      const unit = find(data.units, lease.unit);
+      const nextDestination = tenantDestination(data.collection, { ...lease, terms: [...lease.terms, next] }, unit, config.property, next.start);
+      checkTerm(data, lease.unit, next, previous, nextDestination, config.property);
       previous.end = next.start;
       lease.terms.push(next);
+      for (const mapping of lease.collectionReferences ?? []) {
+        if (['approved', 'historical'].includes(mapping.status) && mapping.effectiveTo === previous.end) mapping.effectiveTo = next.end ?? null;
+      }
       return { summary: 'Lease renewal recorded', target: lease.id };
     }
     case 'lease-move-out': {
@@ -173,6 +200,10 @@ export async function applyOperation(db, ctx, action, input, at) {
       const term = lease.terms.at(-1);
       requireInput(end > term.start && (!term.end || end <= term.end), 'End the tenancy within its last term.');
       term.end = end;
+      for (const mapping of lease.collectionReferences ?? []) {
+        if (['approved', 'historical'].includes(mapping.status) && (!mapping.effectiveTo || mapping.effectiveTo > end) && mapping.effectiveFrom < end)
+          mapping.effectiveTo = end;
+      }
       lease.movedOut = { at, date: end, note: memo(input.note, 'a handover or move-out note', 500), financeReviewed: false };
       emit(recipients(moneyRoles), 'Move-out needs a finance review', 'tenants', lease.id);
       emit(tenants(lease.id), 'Move-out recorded', 'portal', lease.id);
@@ -252,7 +283,9 @@ export async function applyOperation(db, ctx, action, input, at) {
     }
     case 'collection-propose':
     case 'collection-review':
-      return applyCollection(ctx, action, input, at, emit);
+    case 'collection-reference-propose':
+    case 'collection-migration-propose':
+      return applyCollection(db, ctx, action, input, at, emit);
     case kcbOnboardingAction:
       return applyKcbOnboarding(ctx, input, at);
     case 'repair-create': {
@@ -307,7 +340,7 @@ export async function applyOperation(db, ctx, action, input, at) {
       requireInput(lease, 'Choose the tenancy the payment belongs to.');
       const date = day(input.date, 'payment value date');
       const amount = money(input.amount, 'the amount', 1);
-      const reference = code(input.reference, 'the transaction reference', 80);
+      const reference = validateCollectionReference(input.reference, 'the transaction reference', 80);
       requireInput(!data.enquiries.some(row => row.tenancy === tenancy && row.date === date && row.reference === reference && row.amount === amount && row.status === 'new'),
         'This evidence is already awaiting review.', 409);
       const row = { id: uuid(), tenancy, date, amount, reference, reported: reportedChannel(ctx, input.channel),

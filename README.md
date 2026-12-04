@@ -58,6 +58,8 @@ The v0.9.5 Slice 01 implementation, acceptance evidence, screenshots and remaini
 
 The [owner-operator build notes](docs/OWNER_OPERATOR_BUILD.md) track the v1 implementation and verification against the current source.
 
+The P0 structured collection-reference candidate adds server-generated `{account_prefix}#{building_code}{house_number}` references, effective-dated review, migration preview and mobile tenant copy instructions. Its local status and evidence are in [the P0 implementation record](docs/COLLECTION_REFERENCE_SYSTEM.md) and [REF-01 to REF-26](docs/ACCEPTANCE_TESTS.md#p0-structured-collection-reference-acceptance-ref-01-to-ref-26). It is not part of the live Slice 04 deployment.
+
 ## Engineering and deployment
 
 The source, migration journal, compiled Worker and standalone server are included. The private Site’s Worker retains the hosting platform’s identity. For direct phone sign-in, use the standalone Node server behind your HTTPS reverse proxy. Follow the [phone account runbook](docs/ACCOUNT_ACCESS.md) and the [engineering guide](docs/IMPLEMENTATION.md) for setup, scope, backups and recovery.

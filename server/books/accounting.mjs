@@ -3,9 +3,13 @@ import { outstandingBalance, tenantDetails } from './rollover.mjs';
 import { ledgerRows } from './daily.mjs';
 import { receivingProof } from './receiving.mjs';
 import { reversalRemainder, takeReversal } from './reversals.mjs';
+import { canonicalCollectionReference, effectiveOn } from '../../shared/collection-reference.mjs';
 
 const CASH = { bank: 'bank_cash', paybill: 'paybill_clearing' };
 const sum = (items, fn) => items.reduce((total, item) => total + fn(item), 0);
+const referenceKey = value => {
+  try { return canonicalCollectionReference(value); } catch { return null; }
+};
 
 export function posting(date, label, references, debit, credit, amount) {
   return { date, label, references, debit, credit, amount };
@@ -22,6 +26,13 @@ export function issueBills(config, rentFile, actor, time) {
     journal.push(posting(config.start, 'Rent billed', sources, 'rent_receivable', 'uncollected_rent', rent));
     if (water) journal.push(posting(config.start, 'Utility billed', sources, 'water_receivable', 'uncollected_water', water));
     return { id, code, block, reference, tenancy, rent, water, deposit, due, name, line, issueDate: config.start,
+      ...(row.channelId && { collectionChannelId: row.channelId }),
+      ...(row.accountId && { collectionAccountId: row.accountId }),
+      ...(row.channelLabel && { collectionChannelLabel: row.channelLabel }),
+      ...(row.paybill && { collectionPaybill: row.paybill }),
+      ...(row.houseNumber && { houseNumber: row.houseNumber }),
+      ...(row.buildingCode && { buildingCode: row.buildingCode }),
+      ...(row.referenceHistory?.length && { collectionReferenceMappings: row.referenceHistory }),
       ...(row.billingDetail && { billingDetail: row.billingDetail }) };
   });
   return { maker: rentFile.maker, approver: actor, approvedAt: time, bills, journal };
@@ -43,10 +54,15 @@ function paymentAccounts(opening, bills) {
   const accounts = new Map();
   function find(row) {
     if (!accounts.has(row.tenancy)) {
-      accounts.set(row.tenancy, { tenant: tenantDetails(row), bills: [], references: new Set(), deposit: 0, credit: 0 });
+      accounts.set(row.tenancy, { tenant: tenantDetails(row), bills: [], references: new Set(), referenceMappings: [], deposit: 0, credit: 0 });
     }
     const account = accounts.get(row.tenancy);
-    account.references.add(row.reference);
+    if (row.reference) account.references.add(row.reference);
+    if (Array.isArray(row.collectionReferenceMappings)) account.referenceMappings.push(...row.collectionReferenceMappings);
+    if (row.reference && (row.collectionAccountId || row.collectionChannelId)) account.referenceMappings.push({
+      reference: row.reference, channelId: row.collectionChannelId ?? null, accountId: row.collectionAccountId ?? null,
+      effectiveFrom: row.issueDate ?? '0000-01-01', effectiveTo: null,
+    });
     return account;
   }
   for (const hold of opening?.holds ?? []) {
@@ -66,8 +82,8 @@ function paymentAccounts(opening, bills) {
 }
 
 export function paymentTargets(book) {
-  return [...paymentAccounts(book.opening, book.issued.bills).values()].map(({ tenant, references }) => ({
-    ...tenant, references: [...references],
+  return [...paymentAccounts(book.opening, book.issued.bills).values()].map(({ tenant, references, referenceMappings }) => ({
+    ...tenant, references: [...references], referenceMappings,
   }));
 }
 
@@ -121,10 +137,6 @@ export function project(book, onBlocker, { verifiedOnly = false } = {}) {
   journal.push(...issued.journal);
   const bills = issued.bills.map(bill => ({ ...bill, rentPaid: 0, waterPaid: 0, depositHeld: 0, creditHeld: 0 }));
   const accounts = paymentAccounts(opening, bills);
-  const byRef = new Map();
-  for (const account of accounts.values()) {
-    for (const reference of account.references) byRef.set(reference, byRef.has(reference) ? null : account);
-  }
   const blockers = [];
   const block = (code, message) => {
     blockers.push(message);
@@ -293,8 +305,15 @@ export function project(book, onBlocker, { verifiedOnly = false } = {}) {
       continue;
     }
     const assignment = assignments[rail + ':' + key];
-    const reference = assignment?.reference ?? row.reference.toUpperCase();
-    const account = row.dailyPart ? accounts.get(row.dailyPart.tenancy) : assignment?.tenancy ? accounts.get(assignment.tenancy) : byRef.get(reference);
+    const incomingReference = referenceKey(row.reference);
+    const mappedCandidates = incomingReference ? [...accounts.values()].filter(candidate => {
+      const matchingHistory = candidate.referenceMappings.filter(mapping => referenceKey(mapping.reference) === incomingReference);
+      if (matchingHistory.some(mapping => effectiveOn(mapping, date))) return true;
+      if (candidate.referenceMappings.some(mapping => effectiveOn(mapping, date))) return false;
+      return [...candidate.references].some(value => referenceKey(value) === incomingReference);
+    }) : [];
+    const autoAccount = mappedCandidates.length === 1 ? mappedCandidates[0] : null;
+    const account = row.dailyPart ? accounts.get(row.dailyPart.tenancy) : assignment?.tenancy ? accounts.get(assignment.tenancy) : autoAccount;
     if (!account) {
       issues.push({ key, rail, amount, reference: row.reference, type, date, evidence });
       continue;

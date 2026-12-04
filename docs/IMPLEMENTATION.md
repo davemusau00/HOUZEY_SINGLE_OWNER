@@ -52,11 +52,14 @@ The application client uses `/api/v1`. Existing `/api/pilot` calls reach the sam
 | `GET /properties/{id}/operations` | Role-projected property workspace and approved portal records |
 | `POST /properties/{id}/operations/{action}` | Operational mutation with `{version,input}` and `Idempotency-Key` |
 | `GET /properties/{id}/operations/rent-roll?period=YYYY-MM` | Generated canonical bill-run input for operator or finance preparation |
+| `POST /properties/{id}/operations/collection-migration-preview` | Read-only, role-checked preview of effective-dated structured-reference changes |
 | `GET /search?q=…` | Scoped books, issued bills, approved receipts, evidence and permitted operational records |
 | `GET /learning`, `POST /learning` | Personal guide, setup and walkthrough progress |
 | `GET /books/{id}/procedures`, `POST /books/{id}/procedures[/recordId]` | Agency procedure reads, draft creation and versioned review actions |
 
 Property setup uses `property`, `propertyCode`, `mode`, `operator`, `owner` and integer `feeBps`. `mandate`, `bankAlias` and `paybillAlias` can be blank during property registration. All three are required to open the first book. The first book period is `YYYY-MM`. All money amounts in finance requests are integer KES minor units.
+
+Collection instructions are versioned operations data. `collection-propose` and `collection-review` manage channel/account settings; `collection-reference-propose` and the reviewer action manage per-tenancy overrides; `collection-migration-propose` submits the digest-bound preview for independent approval. New structured tenancies use the server-side `{account_prefix}#{building_code}{house_number}` generator. Issued books snapshot the destination at billing due date; later setting changes do not rewrite bills or receipts. Statement references preserve their raw value and only nominate an exact, unique, date-effective tenancy candidate. A review is still required before posting. Shared account keys scope duplicate checks across properties without exposing bank account details to tenants.
 
 Book actions include `rent-roll`, `archive-rent-roll`, `issue-bills`, `paybill`, `bank`, `record-statement-row`, `assign-payment`, `apply-held-credit`, `remove-credit-application`, `prepare-close`, `return-close`, `approve-close`, `confirm-payout`, `add-reviewer`, `remove-reviewer` and `start-next-month`. Issue and close approvals check the actor and workflow stage. Close approval also checks the reviewed snapshot digest. [Rollover details](ROLLOVER.md)
 

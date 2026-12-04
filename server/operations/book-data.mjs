@@ -93,7 +93,9 @@ export async function portalFinance(db, ctx, books) {
       const rent = bill.issuedRent ?? bill.rent, water = bill.issuedWater ?? bill.water;
       billIndex.set(bill.id, { id: bill.id, bookId: id, period: bill.period ?? state.config.period, due: bill.due, issued: bill.issueDate,
         rent, water, amount: rent + water, verifiedApplied: bill.rentPaid + bill.waterPaid,
-        balance: bill.balance, billingDetail: bill.billingDetail });
+        balance: bill.balance, billingDetail: bill.billingDetail, reference: bill.reference,
+        paybill: bill.collectionPaybill ?? '', channelLabel: bill.collectionChannelLabel ?? '',
+        buildingCode: bill.buildingCode ?? '', houseNumber: bill.houseNumber ?? '', block: bill.block ?? '' });
     }
     receipts.push(...proof.receipts.filter(receipt => receiptTenancy(receipt, state, proof) === scope)
       .map(receipt => receiptSummary(book, receipt, laterReceiptCorrections(book, receipt, projections))));

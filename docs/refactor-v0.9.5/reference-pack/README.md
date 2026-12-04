@@ -12,4 +12,4 @@ Read numbered docs in order, then CODEX_HANDOFF.md. `reference/previous-approved
 - 06 roadmap and acceptance: phased dependencies, test matrix and release gates.
 # Supplied proposal and developer reference pack
 
-This folder preserves the supplied Experience, Insights & Connect proposal and visual examples. Its baseline descriptions predate the current integration and remain historical design context. For what is implemented and locally verified now, see [the current status](../IMPLEMENTATION_STATUS.md). The acceptance CSV in this copy records Slice 01 evidence; other proposal requirements remain open.
+This folder preserves the supplied Experience, Insights & Connect proposal and visual examples. Its baseline descriptions predate the current integration and remain historical design context. For what is implemented and locally verified now, see [the current status](../IMPLEMENTATION_STATUS.md). The acceptance CSV records Slice 01 evidence and the later local-only P0 structured-reference follow-up; other proposal requirements remain open.

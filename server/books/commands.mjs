@@ -1,4 +1,5 @@
 import { evidenceFor, issueBills, paymentTargets, posting, project, publishedProof } from './accounting.mjs';
+import { canonicalCollectionReference, validateCollectionReference } from '../../shared/collection-reference.mjs';
 import { changeAdjustment } from './adjustments.mjs';
 import { filePayload, PilotError, rentRoll, requireInput, statement, statementBalances, statementHeaders, text } from './inputs.mjs';
 import { remittable } from '../../shared/finance.mjs';
@@ -193,8 +194,9 @@ export async function changeBook(previous, member, command, input, context) {
       const { rail } = input;
       requireInput(rail === 'paybill' || rail === 'bank', 'Choose an account.');
       const row = state.statements[rail]?.rows.find(item => item.key === input.key);
-      const reference = text(input.reference, 'a tenancy reference').toUpperCase();
-      const targets = paymentTargets(state).filter(target => target.references.includes(reference) &&
+      const reference = validateCollectionReference(input.reference, 'a tenancy reference');
+      const referenceKey = canonicalCollectionReference(reference);
+      const targets = paymentTargets(state).filter(target => target.references.some(value => canonicalCollectionReference(value) === referenceKey) &&
         (input.tenancy == null || input.tenancy === target.tenancy));
       requireInput(row && ['credit', 'deposit_credit', 'deposit_refund_debit'].includes(row.type) && targets.length === 1, 'Choose a payment or deposit movement and one verified tenancy.');
       const reason = text(input.reason, 'the reason and evidence for this assignment', 220);

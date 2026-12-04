@@ -87,3 +87,7 @@ For the `0.9.4` release, the immediately previous application release is `0.9.3-
 Staging ran `0.9.1-d55666d2` with runtime artifact SHA-256 `d55666d29dabdfa6ff1e99ef93f133afbb37fd66efee63789b066a43d037ff11`. Node.js 24.23.0 was verified against the distribution archive SHA-256 `2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369`. The baseline passed 45 tests, the Vite and Worker build, the compiled smoke check and `npm audit`. On the VPS, the staging health and asset checks and an isolated restore of its empty database passed. The deploy audit recorded 26 preexisting containers and unchanged networks and Nginx configuration.
 
 The original HTTPS probe for the Houzey hostname selected the fallback certificate for `africa.detailskilonzo.com`. That probe preceded the dedicated production route. Keep this historical baseline separate from the production release evidence.
+
+## Subsequent local candidate
+
+The P0 structured collection-reference candidate completed local implementation and verification after Slice 04. It has not been deployed; no production PayBill, tenant mapping, ledger or other server deployment was changed. See [local P0 evidence](COLLECTION_REFERENCE_SYSTEM.md).

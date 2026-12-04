@@ -115,6 +115,41 @@ Keep these deferrals visible in release evidence. Record separately any scenario
 | UX-01 | P0 | Every P0 screen has actual backend, loading/empty/error/forbidden/success states, mobile and keyboard usability. |
 | HELP-01 | P1 | Role-specific onboarding and help explain actual workflow including wrong payment, printer, offline and caretaker approval. |
 
+## P0 structured collection reference acceptance (REF-01 to REF-26)
+
+These cases extend `PAY-01`, `PAY-05`, `PAY-09`, `TEN-01`, `REP-03` and `ALERT-03`. Local candidate status and evidence are recorded in `docs/COLLECTION_REFERENCE_SYSTEM.md`; this work is not deployed and does not configure a live payment destination.
+
+Local verification: `npm run verify` passed 73 unit/integration tests, production client/Worker build and compiled smoke checks. `npm run test:e2e` passed 10 Edge scenarios on the fictional in-memory rehearsal. REF-01 to REF-25 have local pass evidence; REF-26 is Partial because each newly added Connect template variable does not yet have a dedicated rendered-variable browser scenario. See the [P0 implementation record](COLLECTION_REFERENCE_SYSTEM.md) and the two [captured local screens](refactor-v0.9.5/evidence/structured-reference-settings.png), [tenant copy view](refactor-v0.9.5/evidence/tenant-payment-copy-mobile.png). Production remains Slice 04 and was not touched.
+
+| ID | Priority | Scenario and pass condition |
+|---|---|---|
+| REF-01 | P0 | Validate the configured template; require each approved token once and reject malformed or unsupported tokens and separators. |
+| REF-02 | P0 | Generate `{account_prefix}#{building_code}{house_number}` on the server from configured values. |
+| REF-03 | P0 | Preserve the single `#` separator in generated references and reject unsupported banking syntax. |
+| REF-04 | P0 | Preserve registered house numbers as text, including leading zeroes and approved punctuation. |
+| REF-05 | P0 | Retain exact case and raw statement/rent-roll evidence; canonical comparison does not rewrite evidence. |
+| REF-06 | P0 | Canonical matching folds case only; separators remain significant. |
+| REF-07 | P0 | Keep transaction IDs, filenames, URLs and general identifiers on their existing strict validators. |
+| REF-08 | P0 | Reject empty, trimmed, control-character, out-of-alphabet and overlength collection references. |
+| REF-09 | P0 | Use only explicitly configured block-to-building codes; never derive a code from a display label. |
+| REF-10 | P0 | Missing house number or building code prevents generation and leaves payment instructions unavailable. |
+| REF-11 | P0 | Existing lease and fixed account-reference channels continue to work. |
+| REF-12 | P0 | Two approved channels can have independent PayBill, account, tenancy and effective-date settings. |
+| REF-13 | P0 | Duplicate detection is scoped to the receiving account plus PayBill and overlapping effective interval. |
+| REF-14 | P0 | An explicit shared receiving-account key detects duplicate references across properties; rejected approval persists no change. |
+| REF-15 | P0 | Pending channel configuration is invisible to tenant instructions until independent approval. |
+| REF-16 | P0 | New tenancy onboarding stores the server-generated structured reference and an effective-dated approved mapping. |
+| REF-17 | P0 | A manually entered reference override remains pending until a different authorised reviewer approves it. |
+| REF-18 | P0 | Future channel changes preserve current instructions until their effective date; retiring an assigned channel does not silently route to a different PayBill. |
+| REF-19 | P0 | Tenant projection contains only that tenancy's active instructions and excludes receiving-account IDs, cross-channel settings and other tenancy mappings. |
+| REF-20 | P0 | Mobile tenant payment instructions show the exact PayBill and reference, separate copy actions and English/Kiswahili guidance. |
+| REF-21 | P0 | Bulk migration preview identifies current, ready, vacant, missing and conflicting rows; only selected ready rows can be proposed. |
+| REF-22 | P0 | Migration preview is bound to current property data; stale or changed selection is rejected and refreshed before review. |
+| REF-23 | P0 | Migration does not change tenant instructions until the maker/checker review completes; reviewer revalidates the preview. |
+| REF-24 | P0 | Issued bill and receipt snapshots retain their original destination after later code or reference changes. |
+| REF-25 | P0 | Rent-roll and statement import preserve exact `#` references; unmatched or ambiguous statement movements remain review items and do not post by reference alone. |
+| REF-26 | P0 | Connect templates allowlist property, building, house, PayBill and current reference values; financial dispatch refreshes access, balance, disputes and destination. |
+
 ## Release gate sequence
 
 1. Repository baseline and requirements mapped; no destructive rewrite without review.

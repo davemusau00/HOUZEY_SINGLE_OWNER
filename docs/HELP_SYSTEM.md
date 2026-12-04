@@ -42,6 +42,9 @@ The design review used KKA `main` at `de743ac8b51a92ca01efd316dc6d1e8f09f2a964`.
 | `approve-close` | `close` | Prepare, return, approve and export |
 | `confirm-payout` | `remittance` | Evidence of the exact external owner debit after cutoff |
 | `start-next-month` | `next-month`, or `opening` in the successor | Opening balances and payout evidence by value date |
+| `configure-paybill` | `ops-settings` | Independent channel review, structured reference format, effective-dated bulk preview and shared account keys |
+
+The PayBill guide is version 2. It documents the structured reference candidate and requires operators to preserve registered house numbers, leave a new structured channel unassigned, review migration previews and confirm exact tenant instructions. The live Slice 04 deployment does not yet contain this candidate workflow.
 
 The book view adds `blockerCodes` in the same order as `proof.blockers`. Existing readable messages remain the API details for finance errors. The projection emits stable codes for missing statements, settlement mismatch, uncleared PayBill, tenancy reference, negative cash, fee or repair exceptions, closing balance differences and protected-cash tie-out. Statement, settlement and uncleared PayBill cases open their specific guide. Other blockers open the general reconciliation article. An unknown code opens general reconciliation guidance. Codes are computed for the current view outside the proof snapshot, which preserves the shape and digest of approved records.
 

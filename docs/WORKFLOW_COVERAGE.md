@@ -21,8 +21,11 @@ The pre-consolidation demo is archived at Git commit `c3c11dbc7d7b330dbba61dde5b
 | Documents and receipt printing | **Documents**, **Bills and receipts**, or portal history | Scoped bill, receipt and statement registers, browser print or PDF, standard pages and an 80 mm receipt layout. |
 | Reports | **Reports** | Daily collection pace, payment methods, monthly trend, due ageing, occupancy, owner position, links to supporting records and CSV export. |
 | Settings, role access and guides | **Settings** and **Help** | Activate and revoke property grants. Independently approve PayBill channels and tenancy instructions. Use searchable guides, saved learning progress and procedure review. |
+| Structured PayBill references (local candidate) | **Property settings → PayBill channels**, **Tenancies**, **Tenant portal → Rent**, monthly rent roll and **Payments → Reconciliation** | Configure `{account_prefix}#{building_code}{house_number}`, generate at onboarding, preview/review selected migrations, show scoped copy instructions, snapshot bills and preserve exact statement evidence. Candidate matching does not post payment. |
 
 ## Operating limits and follow-up
+
+The structured collection-reference workflow is implemented on `refactor/v0.9.5-experience` and remains a local candidate pending full release validation and a separately approved deployment. The currently live Slice 04 has not been changed by this work.
 
 | Area | Release behaviour | Follow-up |
 | --- | --- | --- |

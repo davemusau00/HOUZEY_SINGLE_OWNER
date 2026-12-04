@@ -2,6 +2,10 @@
 
 Slice 01 remains the historical integration record below. Slices 02 and 03 are included in production release `0.9.5-3c188ac`; see [Slice 02 evidence](SLICE_02_EVIDENCE.md) and [Slice 03 insights evidence](INSIGHTS.md). Slice 04 Connect and collections is deployed as `0.9.5-0763ea1`; see [CONNECT.md](CONNECT.md) and the [deployment log](../PRODUCTION_DEPLOYMENT.md). Remaining acceptance and owner sign-off gates are recorded separately.
 
+## P0-FIN-REF follow-up
+
+The structured PayBill reference work has been implemented and verified locally on the same feature branch after Slice 04. It is a development candidate only; production remains Slice 04, `0.9.5-0763ea1`, with no production payment configuration or tenant data changed. The local evidence is recorded in [the P0 implementation record](../COLLECTION_REFERENCE_SYSTEM.md), the [REF acceptance criteria](../ACCEPTANCE_TESTS.md#p0-structured-collection-reference-acceptance-ref-01-to-ref-26), and the [acceptance tracker](reference-pack/acceptance_tracker.csv). The delivery gate evidence is 72 unit/integration tests, 10 Microsoft Edge scenarios, the production build and compiled smoke checks. REF-26 has a remaining dedicated rendered-variable browser scenario; live account confirmation, tenant acceptance, and real KCB statement matching remain owner/release gates.
+
 **Status:** integrated and locally verified at source commit `4e508d754c28810f0f731b28726ef1cd23e8e7ca` on `refactor/v0.9.5-experience`. This is a development candidate, not a production release.
 
 **Date:** 4 December 2026 (Africa/Nairobi)

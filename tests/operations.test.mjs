@@ -8,6 +8,7 @@ import { apiRequest } from '../server/http.mjs';
 import { digest } from '../server/books/commands.mjs';
 import { dueState } from '../shared/due-intelligence.mjs';
 import { todayInKenya } from '../shared/operations.mjs';
+import { tenantDestination } from '../server/operations/collections.mjs';
 
 const origin = 'https://houzey.test';
 const owner = 'acacia-operator';
@@ -737,11 +738,123 @@ test('two PayBill channels can share a receiving account and tenant claims remai
     assert.equal(verified.enquiries[0].status, 'verified');
     assert.equal(verified.enquiries[0].channelVerified.paybill, '100002');
     assert.equal(verified.enquiries[0].channelVerified.source, undefined);
+    const tomorrow = new Date(Date.parse(todayInKenya() + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
     const retirement = (await ops(db, p, 'collection-propose', { id: configured.channels[1].id,
-      change: 'retire', reason: 'Legacy instructions replaced.' })).target;
+      change: 'retire', effectiveFrom: tomorrow, reason: 'Legacy instructions replaced.' })).target;
     await approve(retirement);
-    assert.equal((await view(db, p, secondTenant)).collection.destination, null);
+    assert.equal((await view(db, p, secondTenant)).collection.destination.paybill, '100002', 'Scheduled retirement keeps current instructions until its effective date.');
+    const ownerView = await view(db, p);
+    const secondLease = ownerView.tenancies.find(row => row.id === configured.channels[1].tenancies[0]);
+    const secondUnit = ownerView.units.find(row => row.id === secondLease.unit);
+    assert.equal(tenantDestination(ownerView.collection, secondLease, secondUnit, p.config.property, tomorrow), null,
+      'An assigned retired channel must not silently fall back to another PayBill.');
     assert.equal((await view(db, p, firstTenant)).enquiries[0].reported.paybill, '100002');
+  } finally { db.close(); }
+});
+
+test('structured collection references generate at onboarding and migrate only after independent review', async () => {
+  const db = openLocalDatabase();
+  try {
+    const p = await create(db);
+    const legacyUnit = (await ops(db, p, 'unit-save', { code: 'UNIT-0012', block: 'A', houseNumber: '0012', rent: 1_000_000 })).target;
+    const newUnit = (await ops(db, p, 'unit-save', { code: 'UNIT-0013', block: 'A', houseNumber: '0013', rent: 1_000_000 })).target;
+    const missingHouseUnit = (await ops(db, p, 'unit-save', { code: 'UNIT-EMPTY', block: 'A', rent: 1_000_000 })).target;
+    const duplicateUnit = (await ops(db, p, 'unit-save', { code: 'UNIT-DUP', block: 'A', houseNumber: '0012', rent: 1_000_000 })).target;
+    const legacy = (await addLease(db, p, legacyUnit, 'Legacy Tenant', 'LEGACY-0012')).target;
+    await addLease(db, p, duplicateUnit, 'Duplicate Candidate Tenant', 'LEGACY-DUP');
+    await grant(db, p, firstTenant, 'tenant', legacy);
+    await grant(db, p, clerk, 'finance');
+    await ops(db, p, 'lease-create', { ...leaseBody(legacyUnit, 'Invalid Reference Tenant', 'INVALID:REF') }, { status: 422 });
+
+    const channelProposal = (await ops(db, p, 'collection-propose', { change: 'publish', label: 'Synthetic structured channel',
+      paybill: '7123000', referenceMode: 'structured', account: 'new', accountLabel: 'Synthetic receiving account',
+      accountHint: 'SYNTH-0001', holder: 'Synthetic Owner', accountPrefix: '5551234',
+      template: '{account_prefix}#{building_code}{house_number}', buildingCodeSource: 'unit.block',
+      houseNumberSource: 'unit.houseNumber', buildingCodes: [{ block: 'A', code: 'NORTH' }], effectiveFrom: todayInKenya(),
+      primary: false, tenancies: [], reason: 'Synthetic configuration for a reference workflow test.' })).target;
+    assert.equal((await view(db, p, firstTenant)).collection.destination, null);
+    await ops(db, p, 'collection-review', { id: channelProposal, decision: 'approved', note: 'Synthetic test destination reviewed.' }, { subject: clerk });
+    const channel = (await view(db, p)).collection.channels[0];
+    await ops(db, p, 'lease-create', { ...leaseBody(missingHouseUnit, 'Missing House Tenant', 'MISSING-01'), channel: channel.id }, { status: 422 });
+
+    const previewPath = opPath(p) + '/collection-migration-preview';
+    const migrationPreview = await call(db, previewPath, { body: { channel: channel.id, block: 'A', buildingCode: 'NORTH',
+      effectiveFrom: todayInKenya(), tenancies: [legacy] } });
+    const legacyRow = migrationPreview.rows.find(row => row.tenancy === legacy);
+    assert.equal(legacyRow.proposedReference, '5551234#NORTH0012');
+    assert.equal(legacyRow.included, true);
+    assert.equal(migrationPreview.rows.find(row => row.unit === newUnit).status, 'vacant');
+    assert.equal(migrationPreview.rows.find(row => row.unit === missingHouseUnit).status, 'missing-house-number');
+    assert.equal(migrationPreview.rows.find(row => row.unit === duplicateUnit).status, 'conflict');
+    assert.equal((await view(db, p, firstTenant)).collection.destination, null);
+
+    await ops(db, p, 'unit-save', { id: duplicateUnit, code: 'UNIT-DUP', block: 'A', houseNumber: '0014', rent: 1_000_000 });
+    await ops(db, p, 'collection-migration-propose', { channel: channel.id, block: 'A', buildingCode: 'NORTH',
+      effectiveFrom: todayInKenya(), tenancies: [legacy], previewHash: migrationPreview.hash,
+      reason: 'Stale preview must be rejected.' }, { status: 409 });
+    const freshPreview = await call(db, previewPath, { body: { channel: channel.id, block: 'A', buildingCode: 'NORTH',
+      effectiveFrom: todayInKenya(), tenancies: [legacy] } });
+
+    const migration = await ops(db, p, 'collection-migration-propose', { channel: channel.id, block: 'A', buildingCode: 'NORTH',
+      effectiveFrom: todayInKenya(), tenancies: [legacy], previewHash: freshPreview.hash,
+      reason: 'Synthetic reference migration for the structured-reference workflow test.' });
+    await ops(db, p, 'collection-review', { id: migration.target, decision: 'approved', note: 'Maker cannot review own migration.' }, { status: 403 });
+    await ops(db, p, 'collection-review', { id: migration.target, decision: 'approved', note: 'Synthetic preview rechecked.' }, { subject: clerk });
+    const migrated = await view(db, p, firstTenant);
+    assert.equal(migrated.collection.destination.fields, '5551234#NORTH0012');
+    assert.equal((await view(db, p)).tenancies.find(row => row.id === legacy).collectionReferences.at(-1).status, 'approved');
+
+    let book = await issue(db, p, await openBook(db, p, todayInKenya().slice(0, 7)));
+    const immutableBill = structuredClone(book.issued.bills.find(row => row.tenancy === legacy));
+    assert.equal(immutableBill.reference, '5551234#NORTH0012');
+    assert.equal(immutableBill.collectionPaybill, '7123000');
+    assert.ok(immutableBill.collectionReferenceMappings.some(row => row.reference === '5551234#NORTH0012'));
+
+    const created = await ops(db, p, 'lease-create', { ...leaseBody(newUnit, 'New Structured Tenant', 'IGNORED-NEW-REF'), channel: channel.id,
+      start: '2027-01-01' });
+    await grant(db, p, secondTenant, 'tenant', created.target);
+    const newTenantView = await view(db, p, secondTenant);
+    assert.equal(newTenantView.tenancies[0].terms[0].reference, '5551234#NORTH0013');
+    assert.equal(newTenantView.collection.destination, null, 'Future instructions must not appear before their effective date.');
+    assert.equal(JSON.stringify(newTenantView.collection).includes('accountId'), false);
+
+    const override = await ops(db, p, 'collection-reference-propose', { tenancy: legacy, channel: channel.id,
+      reference: 'MANUAL#A0012', effectiveFrom: todayInKenya(), reason: 'Synthetic reviewed account-reference exception.' });
+    assert.equal((await view(db, p, firstTenant)).collection.destination.fields, '5551234#NORTH0012');
+    await ops(db, p, 'collection-review', { id: override.target, decision: 'approved', note: 'Synthetic exception reviewed.' }, { subject: clerk });
+    assert.equal((await view(db, p, firstTenant)).collection.destination.fields, 'MANUAL#A0012');
+    assert.deepEqual(book.issued.bills.find(row => row.tenancy === legacy), immutableBill);
+    await ops(db, p, 'lease-renew', { ...leaseBody(legacyUnit, 'Legacy Tenant', 'MANUAL#CHANGED'), id: legacy,
+      start: '2027-01-01' }, { status: 422 });
+  } finally { db.close(); }
+});
+
+test('collection reference uniqueness follows an explicitly shared receiving account across properties', async () => {
+  const db = openLocalDatabase();
+  try {
+    const firstProperty = await create(db);
+    const secondProperty = await create(db, { ...propertyConfig, property: 'Jacaranda Court', propertyCode: 'JACARANDA' });
+    const configure = async (property, unitCode, tenantName, reference) => {
+      const unit = (await ops(db, property, 'unit-save', { code: unitCode, block: 'A', houseNumber: unitCode.slice(-2), rent: 1_000_000 })).target;
+      const tenancy = (await addLease(db, property, unit, tenantName, reference)).target;
+      await grant(db, property, clerk, 'finance');
+      const channelProposal = (await ops(db, property, 'collection-propose', { change: 'publish', label: 'Synthetic shared account',
+        paybill: '7123456', referenceMode: 'lease', account: 'new', accountLabel: 'Synthetic shared receiving account',
+        accountHint: 'SYNTH-0099', holder: 'Synthetic Owner', accountScopeKey: 'SYNTHETIC-OWNER-COLLECTION-ACCOUNT',
+        primary: false, tenancies: [], reason: 'Synthetic cross-property scope fixture.' })).target;
+      await ops(db, property, 'collection-review', { id: channelProposal, decision: 'approved', note: 'Synthetic account reviewed.' }, { subject: clerk });
+      return { unit, tenancy, channel: (await view(db, property)).collection.channels[0] };
+    };
+    const a = await configure(firstProperty, 'UNIT-01', 'First Synthetic Tenant', 'LEASE-001');
+    const b = await configure(secondProperty, 'UNIT-02', 'Second Synthetic Tenant', 'LEASE-002');
+    const firstOverride = (await ops(db, firstProperty, 'collection-reference-propose', { tenancy: a.tenancy, channel: a.channel.id,
+      reference: 'SYNTH#DUPLICATE', effectiveFrom: todayInKenya(), reason: 'Synthetic collision fixture.' })).target;
+    await ops(db, firstProperty, 'collection-review', { id: firstOverride, decision: 'approved', note: 'First reference approved.' }, { subject: clerk });
+    const secondOverride = (await ops(db, secondProperty, 'collection-reference-propose', { tenancy: b.tenancy, channel: b.channel.id,
+      reference: 'SYNTH#DUPLICATE', effectiveFrom: todayInKenya(), reason: 'Synthetic collision fixture.' })).target;
+    await ops(db, secondProperty, 'collection-review', { id: secondOverride, decision: 'approved', note: 'Duplicate must be blocked.' },
+      { subject: clerk, status: 409 });
+    assert.equal((await view(db, secondProperty)).collection.proposals.find(row => row.id === secondOverride).status, 'review');
   } finally { db.close(); }
 });
 

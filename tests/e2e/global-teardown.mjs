@@ -12,5 +12,6 @@ export default async function globalTeardown() {
     try { process.kill(pid, 'SIGTERM'); } catch { /* already stopped */ }
   }
   for (const key of ['HOUZEY_E2E_REHEARSAL_PID', 'HOUZEY_E2E_REHEARSAL_EXIT', 'HOUZEY_E2E_OWNER_PHONE',
-    'HOUZEY_E2E_OWNER_PASSWORD', 'HOUZEY_E2E_MANAGER_PHONE', 'HOUZEY_E2E_MANAGER_PASSWORD']) delete process.env[key];
+    'HOUZEY_E2E_OWNER_PASSWORD', 'HOUZEY_E2E_MANAGER_PHONE', 'HOUZEY_E2E_MANAGER_PASSWORD',
+    'HOUZEY_E2E_FINANCE_PHONE', 'HOUZEY_E2E_FINANCE_PASSWORD']) delete process.env[key];
 }

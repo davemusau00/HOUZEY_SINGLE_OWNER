@@ -57,11 +57,14 @@ export default async function globalSetup() {
 
   try {
     await ready;
-    if (!credentials.has('0700000006') || !credentials.has('0700000009')) throw new Error('An isolated tenant or caretaker rehearsal account is missing.');
+    if (!credentials.has('0700000003') || !credentials.has('0700000006') || !credentials.has('0700000009'))
+      throw new Error('An isolated finance, tenant or caretaker rehearsal account is missing.');
     process.env.HOUZEY_E2E_OWNER_PHONE = '0700000001';
     process.env.HOUZEY_E2E_OWNER_PASSWORD = credentials.get('0700000001');
     process.env.HOUZEY_E2E_MANAGER_PHONE = '0700000002';
     process.env.HOUZEY_E2E_MANAGER_PASSWORD = credentials.get('0700000002');
+    process.env.HOUZEY_E2E_FINANCE_PHONE = '0700000003';
+    process.env.HOUZEY_E2E_FINANCE_PASSWORD = credentials.get('0700000003');
     process.env.HOUZEY_E2E_TENANT_PHONE = '0700000006';
     process.env.HOUZEY_E2E_TENANT_PASSWORD = credentials.get('0700000006');
     process.env.HOUZEY_E2E_CARETAKER_PHONE = '0700000009';

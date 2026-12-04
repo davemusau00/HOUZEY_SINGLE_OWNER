@@ -19,6 +19,18 @@ Tenants use the same sign-in address. Once you activate their tenancy access, th
 5. Invite tenants through **Login accounts**, then make the exact tenancy grant in **Property settings → Property access**. Share activation or property invitation links privately. Ask the first tenant to confirm their instructions, balance and available documents from a phone. Repeat for the other PayBill channel where applicable.
 6. Keep using receiving statements to verify payments and allocate them to the intended tenancy. A tenant payment enquiry stays pending until Finance verifies the receiving transaction. Use **Messages → Tenant notices** for in-app notices. **Property settings → Integrations** shows SMS disabled and the current manual or BUNI onboarding status for each approved channel.
 
+### Structured PayBill references — local candidate only
+
+This workflow is implemented on the local `refactor/v0.9.5-experience` candidate and is not in the live Slice 04 release. Do not expect these controls on production or change a production PayBill configuration until a separate release is approved.
+
+The candidate uses `{account_prefix}#{building_code}{house_number}`. House numbers are registered as text, so keep leading zeroes. Building codes must be explicitly assigned to existing blocks; they are never inferred from the building name.
+
+1. In **Units**, enter the actual house number for each unit. In **Property settings → PayBill channels**, submit a structured channel with its confirmed PayBill, receiving account, prefix, template and explicit building codes. Keep the new structured channel unassigned.
+2. Use **Bulk reference migration** to preview a block and effective date. Review missing house numbers, conflicts and already-current units. Select only ready tenancies and submit the preview for independent Finance/operator approval. Existing instructions stay active until approval and the effective date.
+3. For a new tenancy, choose an approved channel in the tenancy form. HOUZEY generates and saves the reference server-side. Request a separately reviewed override when the bank confirms an exception; do not change the structured reference in the lease renewal form.
+4. Tenants open **Rent** in their portal and copy the displayed PayBill and account number separately. Check both values against the approved bank instructions before sharing.
+5. Rent-roll and statement imports keep the exact source reference, including `#` and case. A matching statement line remains a reconciliation candidate until existing source and approval checks pass; it does not post money by itself.
+
 ## 1. Set up and work in Properties
 
 1. Sign in. In **Properties**, choose **Add property** and enter its name, short code, manager and owner. You can add the account labels and management reference later in **Rent setup**.

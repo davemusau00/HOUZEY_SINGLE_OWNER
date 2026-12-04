@@ -134,7 +134,7 @@ function BroadcastDraft({ model, send, busy, created }) {
       {mode === 'selected' && <Select name="tenancies" label="Selected tenancies (use Ctrl or Shift to select more than one)" multiple size={5}
         required={false} placeholder={null} items={leaseOptions(model.tenancies)} />}
       {template === 'custom' && <>
-        <Field name="title" label="Subject; supported fields: {{tenant_name}}, {{property}}, {{unit}}, {{bill_reference}}, {{eligible_balance}}, {{due_date}}" maxLength={120} />
+        <Field name="title" label="Subject; supported fields: {{tenant_name}}, {{property_name}}, {{building_code}}, {{house_number}}, {{paybill}}, {{collection_reference}}, {{outstanding_balance}}, {{due_date}}, {{unit}}, {{bill_reference}}, {{eligible_balance}}" maxLength={120} />
         <Note name="body" label="Message; the same supported fields may be used" maxLength={1000} />
       </>}
       <p className="muted">Portal delivery and subscribed device push are available. SMS is unavailable: no provider is configured, no SMS is sent and no charges are incurred. Scheduled sending is disabled. Limit each campaign to 40 tenancies.</p>

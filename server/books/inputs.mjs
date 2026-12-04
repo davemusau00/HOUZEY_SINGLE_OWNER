@@ -1,3 +1,5 @@
+import { canonicalCollectionReference, validateBuildingCode, validateCollectionReference, validateHouseNumber } from '../../shared/collection-reference.mjs';
+
 export class PilotError extends Error {
   constructor(status, message, details) {
     super(message);
@@ -17,6 +19,12 @@ export const modes = ['owner_managed', 'agency_managed'];
 export function text(value, label, limit = 128) {
   requireInput(typeof value === 'string' && value.trim() && value.trim().length <= limit && !/[\u0000-\u001f\u007f]/.test(value), 'Enter ' + label + ' (up to ' + limit + ' characters).');
   return value.trim();
+}
+
+function receivedText(value, label, limit = 180) {
+  requireInput(typeof value === 'string' && value.trim() && value.length <= limit && !/[\u0000-\u001f\u007f]/.test(value),
+    'Enter ' + label + ' (up to ' + limit + ' characters).');
+  return value;
 }
 
 export function memo(value, label, limit, required = true) {
@@ -76,7 +84,7 @@ export function settings(input) {
   return { ...property, period: input.period, bankAlias, paybillAlias, feeBps, ...periodDates(input.period) };
 }
 // Read RFC 4180-style CSV with strict column counts and retain original line numbers.
-export function csv(source, required, maxRows) {
+export function csv(source, required, maxRows, { preserveFields = [] } = {}) {
   requireInput(typeof source === 'string' && new TextEncoder().encode(source).length <= MAX_FILE, 'Upload a UTF-8 CSV file up to 64 KB.');
   const raw = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const records = [];
@@ -89,7 +97,7 @@ export function csv(source, required, maxRows) {
       state = 'quoted';
       field += c;
     } else if (c === ',' || c === '\n') {
-      row.push(field.trim());
+      row.push(field);
       field = '';
       state = 'plain';
       if (c === '\n') {
@@ -108,11 +116,12 @@ export function csv(source, required, maxRows) {
   requireInput(state !== 'quoted', 'A quoted CSV field is missing its final quote.');
   const [header, ...lines] = records;
   requireInput(header && lines.length <= maxRows, 'Use a header and at most ' + maxRows + ' data rows.');
-  const columns = header.row;
+  const columns = header.row.map(value => value.trim());
   requireInput(new Set(columns).size === columns.length && required.every(key => columns.includes(key)), 'The CSV needs these distinct columns: ' + required.join(', ') + '.');
   return lines.map(item => {
     requireInput(item.row.length === columns.length, 'Line ' + item.line + ' has a different number of columns from the header.');
-    return { ...Object.fromEntries(columns.map((key, i) => [key, item.row[i]])), line: item.line };
+    return { ...Object.fromEntries(columns.map((key, i) => [key,
+      preserveFields.includes(key) ? item.row[i] : item.row[i].trim()])), line: item.line };
   });
 }
 
@@ -136,7 +145,7 @@ const rentHeaders = ['source_unit_id', 'source_lease_id', 'property_code', 'bloc
 export const statementHeaders = ['account_alias', 'value_date', 'transaction_key', 'reference', 'event_type', 'currency', 'amount_minor', 'transfer_id'];
 
 export function rentRoll(source, config, issues) {
-  const rows = csv(source, rentHeaders, 200);
+  const rows = csv(source, rentHeaders, 200, { preserveFields: ['old_collection_reference'] });
   requireInput(rows.length > 0, 'Add at least one unit to the rent roll.');
   const units = new Map();
   const codes = new Map();
@@ -159,11 +168,28 @@ export function rentRoll(source, config, issues) {
       requireInput(!codes.has(key), 'A vacant unit can only appear once.');
       units.set(id, key);
       codes.set(key, { id, periods: [[config.start, config.next]] });
-      return { id, code, block, status: 'vacant', rent, line: row.line };
+      return { id, code, block, houseNumber: row.house_number ? validateHouseNumber(row.house_number) : '',
+        status: 'vacant', rent, line: row.line };
     }
     const tenancy = identifier(row.source_lease_id, 'a source lease ID');
-    const reference = identifier(row.old_collection_reference, 'a collection reference').toUpperCase();
-    requireInput(!leases.has(tenancy) && !references.has(reference), 'Each lease and collection reference must be unique.');
+    const reference = validateCollectionReference(row.old_collection_reference, 'a collection reference');
+    const referenceKey = canonicalCollectionReference(reference);
+    requireInput(!leases.has(tenancy) && !references.has(referenceKey), 'Each lease and collection reference must be unique.');
+    let referenceHistory = [];
+    if (row.collection_reference_history) {
+      try { referenceHistory = JSON.parse(row.collection_reference_history); } catch { requireInput(false, 'Check the collection reference history JSON.'); }
+      requireInput(Array.isArray(referenceHistory) && referenceHistory.length <= 32, 'Use up to 32 approved historical collection references.');
+      referenceHistory = referenceHistory.map(mapping => {
+        const mappedReference = validateCollectionReference(mapping?.reference, 'a historical collection reference');
+        requireInput(isDay(mapping.effectiveFrom) && (!mapping.effectiveTo || isDay(mapping.effectiveTo) && mapping.effectiveFrom <= mapping.effectiveTo),
+          'Use valid effective dates for historical collection references.');
+        return { reference: mappedReference,
+          channelId: mapping.channelId ? identifier(mapping.channelId, 'a collection channel ID', 180) : '',
+          accountId: mapping.accountId ? identifier(mapping.accountId, 'a receiving account ID', 180) : '',
+          paybill: mapping.paybill ? identifier(mapping.paybill, 'a PayBill number', 10) : '',
+          effectiveFrom: mapping.effectiveFrom, effectiveTo: mapping.effectiveTo || null };
+      });
+    }
     const from = row.billed_from || config.start;
     const until = row.billed_until || config.next;
     requireInput(!(row.billed_from || row.billed_until || row.billed_due) || row.billing_detail,
@@ -181,7 +207,14 @@ export function rentRoll(source, config, issues) {
     const prior = codes.get(key);
     requireInput(!prior?.periods.some(([a, b]) => from < b && a < until), 'Unit coverage cannot overlap in the same reporting month.');
     const parsed = {
-      id, code, block, status: 'occupied', tenancy, reference, rent, water: integer(row.utility_minor, 'fixed utility'),
+      id, code, block, houseNumber: row.house_number ? validateHouseNumber(row.house_number) : '',
+      channelId: row.collection_channel_id ? identifier(row.collection_channel_id, 'a collection channel ID', 180) : '',
+      accountId: row.collection_account_id ? identifier(row.collection_account_id, 'a receiving account ID', 180) : '',
+      channelLabel: row.collection_channel_label ? text(row.collection_channel_label, 'a collection channel label', 55) : '',
+      paybill: row.collection_paybill ? identifier(row.collection_paybill, 'a PayBill number', 10) : '',
+      buildingCode: row.building_code ? validateBuildingCode(row.building_code) : '',
+      referenceHistory,
+      status: 'occupied', tenancy, reference, rent, water: integer(row.utility_minor, 'fixed utility'),
       deposit: integer(row.deposit_required_minor, 'required deposit'), name: text(row.tenant_contact_alias, 'a tenant alias', 90),
       contact: text(row.verified_contact_record_ref, 'a contact record reference'), locale: row.preferred_locale,
       leaseStart: row.lease_start, leaseEnd: row.lease_end_exclusive || null, due, line: row.line,
@@ -190,7 +223,7 @@ export function rentRoll(source, config, issues) {
     units.set(id, key);
     codes.set(key, { id, periods: [...(prior?.periods ?? []), [from, until]] });
     leases.add(tenancy);
-    references.add(reference);
+    references.add(referenceKey);
     return parsed;
   }, issues);
 }
@@ -206,7 +239,7 @@ const accepted = {
 };
 
 export function statement(source, config, rail, { payoutOnly = false, inPeriodPayouts = false, accountLevel = false } = {}) {
-  const rawRows = csv(source, statementHeaders, 240);
+  const rawRows = csv(source, statementHeaders, 240, { preserveFields: ['reference'] });
   const seen = new Map();
   const duplicates = [];
   const alias = rail === 'bank' ? config.bankAlias : config.paybillAlias;
@@ -226,7 +259,7 @@ export function statement(source, config, rail, { payoutOnly = false, inPeriodPa
     const transfer = row.transfer_id ? identifier(row.transfer_id, 'a transfer ID') : '';
     requireInput((type.startsWith('settlement_') || type.startsWith('transfer_') || type === 'reversal_debit') === Boolean(transfer),
       'Provide a transfer ID for settlements and transfers or the original transaction key for a reversal.');
-    const reference = row.reference ? text(row.reference, 'a movement reference') : '';
+    const reference = row.reference ? receivedText(row.reference, 'a movement reference') : '';
     requireInput(type === 'credit' || reference, 'Add the source reference for this movement.');
     const time = row.occurred_at_eat || '';
     requireInput(!time || new RegExp('^' + date + 'T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\+03:00$').test(time),

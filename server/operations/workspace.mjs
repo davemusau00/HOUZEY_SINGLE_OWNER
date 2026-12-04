@@ -10,7 +10,7 @@ import { applyOperation } from './actions.mjs';
 import { visibleUnitChecks } from './census.mjs';
 import { checklistTasks, checklistView } from './checklists.mjs';
 import { expenseRequests } from './expense-requests.mjs';
-import { collectionView } from './collections.mjs';
+import { assertWorkspaceCollectionReferenceUniqueness, collectionView } from './collections.mjs';
 import { integrationView, kcbOnboardingAction } from './integrations.mjs';
 import { pushOutboxWrite } from '../push/store.mjs';
 import { meterTasks, meterView } from './meters.mjs';
@@ -55,7 +55,7 @@ export async function operationView(db, id, subject, { showIntegrations = false,
   const view = { id, version: ctx.version, membership: ctx.member.id ?? null, contexts, property: config.property, role, mode: config.mode,
     units, repairs, alerts: alertsFor(ctx),
     tenancies: internal ? leases(data).map(lease => walkRoles.includes(role) ? lease : { ...lease, contact: undefined })
-      : role === 'tenant' ? leases(data, scope).map(({ contact, ...lease }) => lease) : [],
+      : role === 'tenant' ? leases(data, scope).map(({ contact, collectionReferences, ...lease }) => lease) : [],
     fieldNotes: internal ? data.fieldNotes : field ? data.fieldNotes.filter(note => note.author === subject) : [],
     enquiries: staffMoney || role === 'desk' ? data.enquiries : role === 'tenant'
       ? data.enquiries.filter(row => row.tenancy === scope).map(({ origin, detail, channelVerified, history, ...row }) => ({
@@ -155,6 +155,8 @@ export async function updateOperations(db, id, subject, action, body, key, { act
   const at = new Date().toISOString();
   const priorAlerts = ctx.data.alerts.length;
   const { summary, target = null, writes = [], bookVersion } = await applyOperation(db, ctx, action, input, at);
+  if (['collection-propose', 'collection-review', 'collection-reference-propose', 'collection-migration-propose', 'lease-create', 'lease-renew']
+    .includes(action)) await assertWorkspaceCollectionReferenceUniqueness(db, ctx);
   const newMessages = pushEnabled && pushMessageActions.has(action) ? ctx.data.alerts.slice(0, ctx.data.alerts.length - priorAlerts) : [];
   const json = JSON.stringify(ctx.data);
   requireInput(new TextEncoder().encode(json).length <= 1_500_000, 'This property has reached its operations storage limit.', 409);

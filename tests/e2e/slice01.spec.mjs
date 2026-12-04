@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 async function signIn(page, identity = 'owner') {
-  const prefix = { owner: 'OWNER', manager: 'MANAGER', tenant: 'TENANT', caretaker: 'CARETAKER' }[identity];
+  const prefix = { owner: 'OWNER', manager: 'MANAGER', finance: 'FINANCE', tenant: 'TENANT', caretaker: 'CARETAKER' }[identity];
   const phone = process.env['HOUZEY_E2E_' + prefix + '_PHONE'];
   const password = process.env['HOUZEY_E2E_' + prefix + '_PASSWORD'];
   if (!phone || !password) throw new Error('The isolated rehearsal credentials are missing.');
@@ -301,4 +301,123 @@ test('broadcast composer previews a bounded audience before explicit private por
   expect(confirmation).toContain('Confirm portal delivery');
   await expect(page.locator('section.card').filter({ hasText: /Status: delivered/ })).toBeVisible();
   await expect(page.getByText(/Portal delivered/).first()).toBeVisible();
+});
+
+test('structured PayBill settings require a second reviewer and keep tenant copy actions clear', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const property = await page.evaluate(async () => {
+    const workspace = await fetch('/api/v1/workspace').then(response => response.json());
+    const property = workspace.properties.find(row => row.name === 'Acacia Court');
+    const model = await fetch('/api/v1/properties/' + property.id + '/operations').then(response => response.json());
+    const tenancy = model.tenancies.find(row => !row.movedOut);
+    const unit = model.units.find(row => row.id === tenancy?.unit);
+    return { id: property.id, accountId: model.collection.accounts[0].id, unitId: unit.id, unitCode: unit.code, block: unit.block };
+  });
+  await page.goto('/?view=units&scope=' + encodeURIComponent(property.id));
+  const unitRow = page.getByRole('row').filter({ hasText: property.unitCode });
+  await unitRow.getByText('Edit unit', { exact: true }).click();
+  const unitForm = unitRow.locator('details.ops-reveal');
+  await unitForm.getByLabel('Registered house number (optional)').fill('B04');
+  await unitForm.getByRole('button', { name: 'Save unit' }).click();
+  await expect.poll(() => page.evaluate(async unitId => {
+    const workspace = await fetch('/api/v1/workspace').then(response => response.json());
+    const property = workspace.properties.find(row => row.name === 'Acacia Court');
+    const model = await fetch('/api/v1/properties/' + property.id + '/operations').then(response => response.json());
+    return model.units.find(row => row.id === unitId)?.houseNumber;
+  }, property.unitId)).toBe('B04');
+  await page.goto('/?view=settings&scope=' + encodeURIComponent(property.id));
+  await expect(page.getByRole('heading', { name: 'Property settings' })).toBeVisible();
+  await page.getByText('Add a PayBill channel', { exact: true }).click();
+  const form = page.locator('details.ops-reveal').filter({ hasText: 'Add a PayBill channel' });
+  await form.getByLabel('Channel name').fill('Synthetic structured E2E');
+  await form.getByLabel('PayBill number').fill('9990001');
+  await form.getByLabel('Receiving account').selectOption(property.accountId);
+  await form.getByLabel('What the tenant enters as the account').selectOption('structured');
+  await form.getByLabel('Account prefix').fill('TEST123');
+  const previewBuilding = form.getByRole('combobox').nth(4);
+  const block = await previewBuilding.inputValue();
+  await form.getByLabel(block, { exact: true }).fill('NORTH');
+  await previewBuilding.selectOption(block);
+  await form.getByLabel('Preview building code', { exact: true }).fill('NORTH');
+  await form.getByLabel('Preview house number').fill('004');
+  await expect(form.getByText('Generated account number: TEST123#NORTH004')).toBeVisible();
+  await form.getByLabel('Reason for the change').fill('Synthetic in-memory structured reference browser test.');
+  await page.screenshot({ path: 'test-results/experience-slice-01/evidence/structured-reference-settings.png', fullPage: true });
+  await form.getByRole('button', { name: 'Send PayBill change for review' }).click();
+  await expect(page.getByText('Synthetic structured E2E', { exact: false }).first()).toBeVisible();
+
+  const proposalId = await page.evaluate(async propertyId => {
+    const model = await fetch('/api/v1/properties/' + propertyId + '/operations').then(response => response.json());
+    return model.collection.proposals.find(row => row.channel?.label === 'Synthetic structured E2E')?.id;
+  }, property.id);
+  expect(proposalId).toBeTruthy();
+  const browser = page.context().browser();
+  const financeContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const financePage = await financeContext.newPage();
+    await signIn(financePage, 'finance');
+    await financePage.goto('/?view=settings&scope=' + encodeURIComponent(property.id) + '&target=' + encodeURIComponent(proposalId));
+    const proposal = financePage.locator('details.ops-record').filter({ hasText: 'Synthetic structured E2E' });
+    await expect(proposal).toBeVisible();
+    await proposal.getByLabel('Decision').selectOption('approved');
+    await proposal.getByLabel('Review note and source reference').fill('Independent synthetic browser rehearsal review.');
+    await proposal.getByRole('button', { name: 'Save PayBill decision' }).click();
+    await expect.poll(() => financePage.evaluate(async propertyId => {
+      const model = await fetch('/api/v1/properties/' + propertyId + '/operations').then(response => response.json());
+      return model.collection.proposals.find(row => row.channel?.label === 'Synthetic structured E2E')?.status;
+    }, property.id)).toBe('approved');
+  } finally { await financeContext.close(); }
+
+  await page.goto('/?view=settings&scope=' + encodeURIComponent(property.id));
+  const migration = page.locator('section.card').filter({ hasText: 'Bulk reference migration' });
+  const structuredChannelId = await page.evaluate(async propertyId => {
+    const model = await fetch('/api/v1/properties/' + propertyId + '/operations').then(response => response.json());
+    return model.collection.channels.find(row => row.label === 'Synthetic structured E2E')?.id;
+  }, property.id);
+  await migration.getByRole('combobox').nth(0).selectOption(structuredChannelId);
+  await migration.getByRole('combobox').nth(1).selectOption(property.block);
+  await migration.getByLabel('Payment building code', { exact: true }).fill('NORTH');
+  await migration.getByLabel('Reason and source evidence for the migration').fill('Synthetic in-memory reference migration browser test.');
+  await migration.getByRole('button', { name: 'Preview references' }).click();
+  await expect(migration.getByRole('region', { name: 'Bulk reference migration preview' })).toContainText('TEST123#NORTHB04');
+  await migration.getByRole('button', { name: 'Submit selected references for review' }).click();
+  const migrationId = await page.evaluate(async propertyId => {
+    const model = await fetch('/api/v1/properties/' + propertyId + '/operations').then(response => response.json());
+    return model.collection.proposals.find(row => row.kind === 'migration' && row.status === 'review')?.id;
+  }, property.id);
+  expect(migrationId).toBeTruthy();
+
+  const reviewerContext = await page.context().browser().newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const reviewerPage = await reviewerContext.newPage();
+    await signIn(reviewerPage, 'finance');
+    await reviewerPage.goto('/?view=settings&scope=' + encodeURIComponent(property.id) + '&target=' + encodeURIComponent(migrationId));
+    const proposal = reviewerPage.locator('details.ops-record').filter({ hasText: 'Building reference migration' });
+    await expect(proposal).toBeVisible();
+    await proposal.getByLabel('Decision').selectOption('approved');
+    await proposal.getByLabel('Review note and evidence reference').fill('Independent synthetic migration preview rechecked.');
+    await proposal.getByRole('button', { name: 'Review migration' }).click();
+    await expect.poll(() => reviewerPage.evaluate(async propertyId => {
+      const model = await fetch('/api/v1/properties/' + propertyId + '/operations').then(response => response.json());
+      return model.collection.proposals.find(row => row.id === new URL(location.href).searchParams.get('target'))?.status;
+    }, property.id)).toBe('approved');
+  } finally { await reviewerContext.close(); }
+
+  const tenantContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const tenantPage = await tenantContext.newPage();
+    await signIn(tenantPage, 'tenant');
+    await tenantPage.getByRole('button', { name: 'Acacia Court Tenant' }).click();
+    await expect(tenantPage.getByRole('heading', { name: 'Acacia Court' })).toBeVisible();
+    await expect(tenantPage.getByText('TEST123#NORTHB04', { exact: true })).toBeVisible();
+    await expect(tenantPage.getByRole('button', { name: 'Copy PayBill number' })).toBeVisible();
+    await expect(tenantPage.getByRole('button', { name: 'Copy account number' })).toBeVisible();
+    await expect(tenantPage.getByText(/Open M-PESA, choose Lipa na M-PESA/)).toBeVisible();
+    await tenantPage.screenshot({ path: 'test-results/experience-slice-01/evidence/tenant-payment-copy-mobile.png', fullPage: true });
+    await tenantPage.getByLabel('Language / Lugha').selectOption('sw');
+    await expect(tenantPage.getByRole('button', { name: 'Nakili nambari ya PayBill' })).toBeVisible();
+    await expect(tenantPage.getByRole('button', { name: 'Nakili nambari ya akaunti' })).toBeVisible();
+    await expect(tenantPage.getByText(/Fungua M-PESA/)).toBeVisible();
+  } finally { await tenantContext.close(); }
 });

@@ -5,12 +5,16 @@ import { dayLabel, kes, periodLabel } from '../../lib/format.mjs';
 import { apiBase } from '../../../shared/api.mjs';
 import { sendJSON } from '../../lib/api.mjs';
 import { readCSVFile } from '../books/files.mjs';
+import { structuredReferenceForUnit } from '../../../shared/collection-reference.mjs';
 import { Amount, CommandForm, Field, Note, Panel, Reveal, Select, Status, Table, unitOptions } from './forms.jsx';
+import { CollectionReferenceOverride } from './collections.jsx';
 
 export function UnitFields({ unit }) {
   return <>
     <Field name="code" label="Unit label" maxLength={32} defaultValue={unit?.code} placeholder="e.g. A12" />
     <Field name="block" label="Block (optional)" maxLength={32} required={false} defaultValue={unit?.block} />
+    <Field name="houseNumber" label="Registered house number (optional)" maxLength={32} required={false} defaultValue={unit?.houseNumber}
+      placeholder="Keep leading zeroes and registered punctuation" />
     <Field name="floor" label="Floor (optional)" maxLength={32} required={false} defaultValue={unit?.floor} placeholder="e.g. Ground" />
     <Field name="type" label="Unit type (optional)" maxLength={65} required={false} defaultValue={unit?.type} placeholder="e.g. Bedsitter" />
   </>;
@@ -55,7 +59,7 @@ export function Units({ model, send, busy, go, openBook, target }) {
           const occupancy = unitOccupancy(unit, leased.has(unit.id), date);
           const conflicting = occupancy === 'occupied' && unit.census?.occupancy === 'vacant';
           const check = model.census?.find(row => row.id === unit.census?.id);
-          return [unit.id, unitName(unit), unit.type || '—', <div className="stack-tight">
+          return [unit.id, unitName(unit), unit.type || 'â€”', <div className="stack-tight">
             {occupancy === 'occupied' && <Tag tone="green">Occupied</Tag>}
             {occupancy === 'vacant' && <Tag>Vacant</Tag>}
             {occupancy === 'unknown' && <Tag tone="amber">{unit.census?.occupancy === 'occupied' ? 'Tenancy to check' : 'Occupancy to check'}</Tag>}
@@ -64,7 +68,7 @@ export function Units({ model, send, busy, go, openBook, target }) {
             {unit.census && <small>{unitConditions[unit.census.condition]}</small>}
             {check && <button type="button" className="text-link" onClick={() => go({ view: 'census', scope: model.id, target: check.id })}>View unit check</button>}
             {edit && <Reveal label="Edit unit"><UnitForm unit={unit} send={send} busy={busy} /></Reveal>}
-            {!edit && !unit.census && '—'}
+            {!edit && !unit.census && 'â€”'}
           </div>];
         })} />
       {edit && <Reveal label="Add a unit"><UnitForm send={send} busy={busy} /></Reveal>}
@@ -96,7 +100,7 @@ function RegisterImport({ model, send, busy }) {
   const result = preview?.result;
   return <div className="stack">
     <Reveal label="Import a rent-roll CSV"><div onChange={() => setPreview(null)}>
-      <CommandForm label={loading ? 'Checking CSV…' : 'Preview import'} busy={busy || loading} reset={false} run={inspect}
+      <CommandForm label={loading ? 'Checking CSVâ€¦' : 'Preview import'} busy={busy || loading} reset={false} run={inspect}
         read={async (input, form) => ({ period: input.period, ...await readCSVFile(form.get('file')) })}>
         <div className="pilot-form-grid">
           <Field name="period" label="Reporting month covered" type="month" min="2000-01" max="2099-12" disabled={loading} />
@@ -105,14 +109,14 @@ function RegisterImport({ model, send, busy }) {
       </CommandForm>
     </div>
       {result && <section className="stack-tight ops-preview" aria-label="Import preview">
-        <h3>{preview.input.name} · {periodLabel(result.period)}</h3>
+        <h3>{preview.input.name} Â· {periodLabel(result.period)}</h3>
         {result.prior ? <p role="status">This file was imported on {dayLabel(result.prior.imported_at)}.</p> :
-          <p role="status">{result.unitsAdded} new units · {result.leasesAdded} new tenancies · {result.issues.length} validation issues</p>}
+          <p role="status">{result.unitsAdded} new units Â· {result.leasesAdded} new tenancies Â· {result.issues.length} validation issues</p>}
         {result.issues.length > 0 && <ul className="pilot-error" role="alert">{result.issues.map((issue, i) =>
-          <li key={i}>{issue.line ? 'Line ' + issue.line + ' · ' : ''}{issue.message}</li>)}</ul>}
+          <li key={i}>{issue.line ? 'Line ' + issue.line + ' Â· ' : ''}{issue.message}</li>)}</ul>}
         <Table title="Register import rows" labels={['Line', 'Unit', 'Occupancy', 'Planned change']} rows={result.rows.map(row => [
           row.line, row.line, unitName({ block: row.block, code: row.unit }), row.occupancy === 'occupied' ? 'Occupied' : 'Vacant',
-          [row.addUnit && 'Add unit', row.addLease && 'Add tenancy'].filter(Boolean).join(' · ') || 'Keep existing record',
+          [row.addUnit && 'Add unit', row.addLease && 'Add tenancy'].filter(Boolean).join(' Â· ') || 'Keep existing record',
         ])} />
         {stale && <p className="pilot-info" role="status">The property changed. Preview the file again before confirming.</p>}
         {!result.prior && <Button tone="primary" icon="check" className="pilot-copy" disabled={busy || stale || result.issues.length > 0}
@@ -127,11 +131,12 @@ function RegisterImport({ model, send, busy }) {
   </div>;
 }
 
-function Terms({ term }) {
+function Terms({ term, referenceRequired = true }) {
   return <div className="pilot-form-grid">
     <Field name="start" label={term ? 'Renewal start date' : 'Lease start date'} type="date" defaultValue={term?.end ?? ''} />
     <Field name="end" label="End date (exclusive)" type="date" required={false} />
-    <Field name="reference" label="Collection reference" maxLength={80} defaultValue={term?.reference} />
+    <Field name="reference" label={referenceRequired ? 'Collection reference' : 'Existing reference (leave blank to use the approved channel)'}
+      maxLength={80} defaultValue={term?.reference} required={referenceRequired} />
     <Field name="dueDay" label="Due day" type="number" min="1" max="28" defaultValue={term?.dueDay ?? 5} />
     <Amount name="rent" label="Monthly rent (KSh)" value={term?.rent} />
     <Amount name="water" label="Fixed utility (KSh)" value={term?.water ?? 0} />
@@ -145,15 +150,18 @@ function TenancyCard({ lease, model, send, busy, target }) {
   const editing = walkRoles.includes(model.role);
   const current = lease.terms.some(row => covers(row, todayInKenya()));
   return <details id={lease.id} className="pilot-disclosure ops-record" open={target === lease.id || undefined}>
-    <summary><span><strong>{lease.name}</strong> · {unit ? unitName(unit) : 'Unit'} · {term.reference}</span>
+    <summary><span><strong>{lease.name}</strong> Â· {unit ? unitName(unit) : 'Unit'} Â· {term.reference}</span>
       <Status state={current ? 'approved' : lease.movedOut ? 'closed' : 'draft'} label={current ? 'Active' : lease.movedOut ? 'Moved out' : 'Scheduled or ended'} /></summary>
     <div className="stack-tight">
       {lease.contact && <p className="muted">Verified contact record {lease.contact}</p>}
       <Table title="Lease history" labels={['From', 'Until', 'Rent', 'Utility', 'Collection reference']}
         rows={lease.terms.map(row => [row.start, dayLabel(row.start), row.end ? dayLabel(row.end) : 'Open term', kes(row.rent), kes(row.water), row.reference])} />
+      {!!lease.collectionReferences?.length && <Table title="Approved and historical payment references" labels={['Reference', 'Effective from', 'Until', 'Status']}
+        rows={lease.collectionReferences.map((row, index) => ['collection-reference-' + index, row.reference, dayLabel(row.effectiveFrom),
+          row.effectiveTo ? dayLabel(row.effectiveTo) : 'Open', row.status === 'approved' ? 'Approved' : 'Historical'])} />}
       {lease.movedOut && <div className="pilot-info">
         <strong>Move-out on {dayLabel(lease.movedOut.date)}</strong><p>{lease.movedOut.note}</p>
-        {lease.movedOut.financeReviewed && <p>Finance reviewed · {lease.movedOut.financeReviewed.note}</p>}
+        {lease.movedOut.financeReviewed && <p>Finance reviewed Â· {lease.movedOut.financeReviewed.note}</p>}
       </div>}
       {editing && !lease.movedOut && <>
         <Reveal label="Record a lease renewal"><CommandForm label="Save renewal" busy={busy} amounts={['rent', 'water', 'deposit']} numbers={['dueDay']}
@@ -162,11 +170,43 @@ function TenancyCard({ lease, model, send, busy, target }) {
           <Field name="date" label="Move-out date" type="date" /><Note label="Handover note" />
         </CommandForm></Reveal>
       </>}
+      {!lease.movedOut && <CollectionReferenceOverride lease={lease} model={model} send={send} busy={busy} />}
       {lease.movedOut && !lease.movedOut.financeReviewed && moneyRoles.includes(model.role) &&
         <Reveal label="Review outstanding rent and deposits"><CommandForm label="Save finance review" busy={busy}
           run={input => send('move-out-review', { ...input, id: lease.id })}><Note label="Balance and refund decision" /></CommandForm></Reveal>}
     </div>
   </details>;
+}
+
+function NewTenancyForm({ model, send, busy }) {
+  const channels = model.collection?.channels?.filter(row => row.active) ?? [];
+  const canChooseChannel = ['operator', 'finance'].includes(model.role);
+  const initialChannel = channels.find(row => row.primary)?.id ?? channels[0]?.id ?? '';
+  const [unitId, setUnitId] = useState('');
+  const [channelId, setChannelId] = useState(initialChannel);
+  const unit = model.units.find(row => row.id === unitId);
+  const channel = channels.find(row => row.id === channelId);
+  let generated = null;
+  if (channel?.referenceMode === 'structured' && unit) {
+    try { generated = structuredReferenceForUnit(channel, unit)?.reference ?? null; } catch { generated = null; }
+  }
+  const referenceRequired = !channel || channel.referenceMode === 'lease';
+  return <CommandForm label="Save tenancy" busy={busy} amounts={['rent', 'water', 'deposit']} numbers={['dueDay']}
+    run={input => send('lease-create', input)}>
+    <div className="pilot-form-grid"><Select name="unit" label="Unit" value={unitId} onChange={event => setUnitId(event.target.value)} items={unitOptions(model.units)} />
+      {canChooseChannel && channels.length > 0 && <Select name="channel" label="Approved payment channel" value={channelId}
+        onChange={event => setChannelId(event.target.value)} placeholder={null}
+        items={channels.map(row => [row.id, row.label + ' Â· ' + row.paybill])} />}
+      <Field name="name" label="Tenant name or alias" maxLength={90} />
+      <Field name="contact" label="Verified contact record reference" maxLength={128} />
+      <Select name="locale" label="Preferred language" defaultValue="en" placeholder={null} items={[[ 'en', 'English'], ['sw', 'Kiswahili']]} />
+    </div>
+    {channel?.referenceMode === 'structured' && <p className="pilot-info" aria-live="polite">
+      {generated ? 'Generated account number: ' + generated : 'Add this unitâ€™s actual house number and configure its explicit building code before payment instructions can be generated.'}
+    </p>}
+    {channel?.referenceMode === 'fixed' && <p className="pilot-info">This tenancy will use the channelâ€™s reviewed fixed account reference.</p>}
+    <Terms referenceRequired={referenceRequired} />
+  </CommandForm>;
 }
 
 export function Tenancies({ model, send, busy, target, go }) {
@@ -177,14 +217,7 @@ export function Tenancies({ model, send, busy, target, go }) {
       .some(text => text.toLowerCase().includes(query.toLowerCase().trim())));
   return <Panel title="Tenancy register" subtitle="Lease dates, collection references and move-out decisions." action={<Button icon="buildings" onClick={() => go({ view: 'units', scope: model.id })}>Units</Button>}>
     {walkRoles.includes(model.role) && <Reveal label="Add a tenancy" id="new-tenancy">
-      {model.units.length ? <CommandForm label="Save tenancy" busy={busy} amounts={['rent', 'water', 'deposit']} numbers={['dueDay']}
-        run={input => send('lease-create', input)}>
-        <div className="pilot-form-grid"><Select name="unit" label="Unit" items={unitOptions(model.units)} />
-          <Field name="name" label="Tenant name or alias" maxLength={90} />
-          <Field name="contact" label="Verified contact record reference" maxLength={128} />
-          <Select name="locale" label="Preferred language" defaultValue="en" placeholder={null} items={[['en', 'English'], ['sw', 'Kiswahili']]} /></div>
-        <Terms />
-      </CommandForm> : <p>Add a unit before recording its tenancy.</p>}
+      {model.units.length ? <NewTenancyForm model={model} send={send} busy={busy} /> : <p>Add a unit before recording its tenancy.</p>}
     </Reveal>}
     <div className="ops-filters"><Field label="Find a tenant, unit or reference" value={query} onChange={event => setQuery(event.target.value)} required={false} type="search" />
       <label className="pilot-check"><input type="checkbox" checked={onlyActive} onChange={event => setOnlyActive(event.target.checked)} />Active tenancies only</label></div>

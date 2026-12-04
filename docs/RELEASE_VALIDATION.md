@@ -34,3 +34,9 @@ Test entry points are `tests/finance.test.mjs`, `tests/operations.test.mjs`, `te
 
 Use the [handoff runbook](FINANCE_RELEASE.md#deployment-and-recovery) to reproduce the checks and record supporting evidence. Keep client banking files, identity lists and archive keys outside the distributed source and rehearsal fixtures.
 
+## P0-FIN-REF local candidate validation — 4 December 2026
+
+The structured collection-reference candidate on `refactor/v0.9.5-experience` passed `npm run verify` (73 unit/integration tests, production client and Worker build, compiled smoke) and `npm run test:e2e` (10 Microsoft Edge scenarios against an in-memory fictional rehearsal). It introduces no SQL migration. REF-26 remains Partial: each new Connect-rendered variable lacks a dedicated browser assertion. Actual KCB account onboarding and statements, owner confirmation of live instructions, real tenant acceptance, and device acceptance remain unverified.
+
+This validation is local-only. It did not change the deployed Slice 04 release, production payment settings, tenant records, Nginx, DNS or server files. Browser evidence is [settings preview](refactor-v0.9.5/evidence/structured-reference-settings.png) and [mobile tenant copy actions](refactor-v0.9.5/evidence/tenant-payment-copy-mobile.png). See [P0-FIN-REF implementation details](COLLECTION_REFERENCE_SYSTEM.md) and the [REF acceptance matrix](ACCEPTANCE_TESTS.md#p0-structured-collection-reference-acceptance-ref-01-to-ref-26).
+

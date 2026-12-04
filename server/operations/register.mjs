@@ -4,15 +4,19 @@ import { digest } from '../books/commands.mjs';
 import { all, one, bookPropertyId } from '../db/queries.mjs';
 import { operationWrite } from './write.mjs';
 import { applicableTerms, billingReadings, calcBill } from './billing-policy.mjs';
+import { destinationForDate } from './collections.mjs';
+import { validateHouseNumber } from '../../shared/collection-reference.mjs';
 
 const importRoles = ['operator', 'manager'];
 const canImport = ctx => requireInput(importRoles.includes(ctx.member.role), 'Your property role cannot manage register imports.', 403);
 
 export function unitDetails(input, prior) {
   const floor = input.floor ?? prior?.floor ?? '';
+  const houseNumber = input.houseNumber ?? prior?.houseNumber ?? '';
   return {
     block: input.block ? identifier(input.block, 'the block label', 32).toUpperCase() : '',
     code: identifier(input.code, 'the unit label', 32).toUpperCase(),
+    houseNumber: houseNumber ? validateHouseNumber(houseNumber) : '',
     floor: floor ? text(floor, 'the floor', 32) : '',
     type: input.type ? text(input.type, 'the unit type', 65) : '',
   };
@@ -40,7 +44,7 @@ export function mergeRegister(data, rows) {
     const existing = data.units.find(unit => unit.id === row.id);
     requireInput(existing || !data.units.some(unit => sameUnitLocation(unit, row)),
       'A unit code already exists under a different ID. Review the register before importing.');
-    if (!existing) data.units.push({ id: row.id, block: row.block, code: row.code, type: '', rent: row.rent });
+    if (!existing) data.units.push({ id: row.id, block: row.block, code: row.code, houseNumber: row.houseNumber ?? '', type: '', rent: row.rent });
     if (row.status !== 'occupied' || data.tenancies.some(lease => lease.id === row.tenancy)) continue;
     requireInput(!data.tenancies.some(lease => lease.terms.some(term =>
       (lease.unit === row.id || term.reference === row.reference) && overlaps(term, row.leaseStart, row.leaseEnd))),
@@ -49,6 +53,12 @@ export function mergeRegister(data, rows) {
       id: row.tenancy, unit: row.id, name: row.name, contact: row.contact, locale: row.locale, movedOut: null,
       terms: [{ start: row.leaseStart, end: row.leaseEnd, rent: row.rent, water: row.water, deposit: row.deposit,
         reference: row.reference, dueDay: Number(row.due.slice(-2)) }],
+      ...(row.referenceHistory?.length && { collectionReferences: row.referenceHistory.map(mapping => ({ tenancy: row.tenancy,
+        channelId: mapping.channelId || null, reference: mapping.reference, effectiveFrom: mapping.effectiveFrom,
+        effectiveTo: mapping.effectiveTo, status: 'historical', source: 'register-import', destination: {
+          id: mapping.channelId || null, accountId: mapping.accountId || null, paybill: mapping.paybill || '',
+          fields: mapping.reference,
+        } })) }),
     });
   }
 }
@@ -133,7 +143,7 @@ export async function generateRoll(db, ctx, period) {
   requireInput(['operator', 'finance'].includes(ctx.member.role), 'The property operator stages a rent roll.', 403);
   requireInput(ctx.data.units.length > 0, 'Add units or import the filed register before staging bills.');
   const quote = row => row.map(csvCell).join(',');
-  const header = 'source_unit_id,source_lease_id,property_code,block_code,unit_code,unit_status,lease_start,lease_end_exclusive,tenant_contact_alias,verified_contact_record_ref,preferred_locale,currency,rent_minor,utility_minor,deposit_required_minor,due_day,old_collection_reference,owner_mandate_ref,billed_from,billed_until,billed_due,billing_detail';
+  const header = 'source_unit_id,source_lease_id,property_code,block_code,unit_code,house_number,building_code,collection_channel_id,collection_account_id,collection_channel_label,collection_paybill,unit_status,lease_start,lease_end_exclusive,tenant_contact_alias,verified_contact_record_ref,preferred_locale,currency,rent_minor,utility_minor,deposit_required_minor,due_day,old_collection_reference,collection_reference_history,owner_mandate_ref,billed_from,billed_until,billed_due,billing_detail';
   const policy = ctx.data.billing?.active ?? {};
   const readings = await billingReadings(db, ctx.id, start, policy);
   const { propertyCode, mandate } = ctx.config;
@@ -145,14 +155,24 @@ export async function generateRoll(db, ctx, period) {
         skipped++;
         return [];
       }
-      return [quote([unit.id, '', propertyCode, unit.block, unit.code, 'vacant', '', '', '', '', '', 'KES', unit.rent, 0, 0, '', '', '', '', '', '', ''])];
+      return [quote([unit.id, '', propertyCode, unit.block, unit.code, unit.houseNumber ?? '', '', '', '', '', '', 'vacant', '', '', '', '', '', 'KES', unit.rent, 0, 0, '', '', '', mandate, '', '', '', ''])];
     }
     return groups.map(terms => {
       const { rent, water, from, until, first, last, lease, partial, detail } = calcBill({ unit, terms, start, next, policy, readings });
       const baseDue = period + '-' + String(first.dueDay).padStart(2, '0');
-      return quote([unit.id, lease.id, propertyCode, unit.block, unit.code, 'occupied', first.start, last.end, lease.name,
-        lease.contact, lease.locale, 'KES', rent, water, first.deposit, first.dueDay, last.reference, mandate,
-        partial ? from : '', partial ? until : '', partial ? baseDue < from ? from : baseDue : '', detail]);
+      const billedDue = partial && baseDue < from ? from : baseDue;
+      const mappingDate = billedDue;
+      const destination = destinationForDate(ctx.data.collection, lease, unit, ctx.config.property, mappingDate);
+      const reference = destination?.fields ?? last.reference;
+      const referenceHistory = (lease.collectionReferences ?? []).filter(row => ['approved', 'historical'].includes(row.status))
+        .map(row => ({ reference: row.reference ?? row.destination?.fields, channelId: row.destination?.id ?? row.channelId ?? '',
+          accountId: row.destination?.accountId ?? '', paybill: row.destination?.paybill ?? '',
+          effectiveFrom: row.effectiveFrom, effectiveTo: row.effectiveTo ?? null }))
+        .filter(row => row.reference);
+      return quote([unit.id, lease.id, propertyCode, unit.block, unit.code, unit.houseNumber ?? '', destination?.buildingCode ?? '',
+        destination?.id ?? '', destination?.accountId ?? '', destination?.label ?? '', destination?.paybill ?? '', 'occupied', first.start, last.end, lease.name,
+        lease.contact, lease.locale, 'KES', rent, water, first.deposit, first.dueDay, reference, JSON.stringify(referenceHistory), mandate,
+        partial ? from : '', partial ? until : '', partial ? billedDue : '', detail]);
     });
   });
   requireInput(rows.length, 'No units are ready for this rent draft. Check tenancy details or enter the usual rent for a vacant unit.');

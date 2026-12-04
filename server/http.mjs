@@ -8,6 +8,7 @@ import { createProperty, getProperty, listProperties, updateProperty } from './p
 import { workspace, operationView, updateOperations } from './operations/workspace.mjs';
 import { generateRoll, previewRegisterImport, registerImportSource } from './operations/register.mjs';
 import { propertyContext } from './operations/access.mjs';
+import { previewCollectionMigration } from './operations/collections.mjs';
 import { portfolio } from './operations/portfolio.mjs';
 import { markQueueSeen, reviewQueue } from './review-queue.mjs';
 import { requestReceiptPrint } from './operations/documents.mjs';
@@ -15,6 +16,7 @@ import { markFinanceAlert } from './operations/finance-alerts.mjs';
 import { readEvidence } from './operations/evidence-files.mjs';
 import { accountDirectory, resetQueue } from './auth/store.mjs';
 import { one } from './db/queries.mjs';
+import { CollectionReferenceError } from '../shared/collection-reference.mjs';
 import { campaignsRead } from './operations/campaigns.mjs';
 
 const maxBody = 200_000;
@@ -150,6 +152,9 @@ export async function apiRequest(request, db, identity, { pushEnabled = false } 
       if (action === 'register-preview' && request.method === 'POST') {
         return json(await previewRegisterImport(db, await propertyContext(db, id, subject), await readJSON(request, url.origin)));
       }
+      if (action === 'collection-migration-preview' && request.method === 'POST') {
+        return json(await previewCollectionMigration(db, await propertyContext(db, id, subject), await readJSON(request, url.origin)));
+      }
       if (action && request.method === 'POST') {
         requireInput(action !== 'grant-accept', 'Use the property invitation link.', 404);
         const body = await readJSON(request, url.origin, action === 'attach-evidence' ? 1_000_000 : maxBody);
@@ -201,6 +206,7 @@ export async function apiRequest(request, db, identity, { pushEnabled = false } 
     return json({ error: 'This HOUZEY route is unavailable.' }, 404);
   } catch (failure) {
     if (failure instanceof PilotError) return json({ error: failure.message, details: failure.details }, failure.status);
+    if (failure instanceof CollectionReferenceError) return json({ error: failure.message }, 422);
     const reference = crypto.randomUUID();
     console.error('HOUZEY request failed', reference, failure?.name);
     return json({ error: 'The server could not complete this request. Retry the same action or contact support with ' + reference + '.' }, 500);

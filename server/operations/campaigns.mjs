@@ -4,13 +4,15 @@ import { memo, requireInput } from '../books/inputs.mjs';
 import { covers, todayInKenya } from '../../shared/operations.mjs';
 import { proofFor, propertyBooks } from './book-data.mjs';
 import { operationWrite } from './write.mjs';
+import { tenantDestination } from './collections.mjs';
 
 const campaignRoles = ['operator', 'manager'];
 // A confirmed campaign expands to two guarded writes per tenancy plus audit, push and snapshot writes.
 // Keep the bounded unit below the hosted SQLite batch ceiling until a persistent worker is introduced.
 const maxRecipients = 40;
 const maxCampaigns = 100;
-const allowedVariables = new Set(['tenant_name', 'property', 'unit', 'bill_reference', 'eligible_balance', 'due_date']);
+const allowedVariables = new Set(['tenant_name', 'property', 'property_name', 'unit', 'bill_reference', 'eligible_balance',
+  'building_code', 'house_number', 'paybill', 'collection_reference', 'outstanding_balance', 'due_date']);
 const uuid = () => crypto.randomUUID();
 
 const messageTemplates = {
@@ -19,8 +21,8 @@ const messageTemplates = {
     sw: ['Tangazo la mali', 'Habari {{tenant_name}}, {{property}} ina taarifa kwa wakazi wa {{unit}}. Tafadhali angalia akaunti yako ya HOUZEY.'],
   },
   rent_reminder: {
-    en: ['Rent reminder', 'Hello {{tenant_name}}, bill {{bill_reference}} for {{unit}} has an eligible verified balance of {{eligible_balance}}, due {{due_date}}. Please review your HOUZEY account before paying.'],
-    sw: ['Kumbusho la kodi', 'Habari {{tenant_name}}, bili {{bill_reference}} ya {{unit}} ina salio lililothibitishwa la {{eligible_balance}}, lililodaiwa {{due_date}}. Tafadhali kagua akaunti yako ya HOUZEY kabla ya kulipa.'],
+    en: ['Rent reminder', 'Hello {{tenant_name}}, your rent balance is {{outstanding_balance}}. To pay, use M-PESA PayBill {{paybill}}, account {{collection_reference}}. Review your current bill in HOUZEY.'],
+    sw: ['Kumbusho la kodi', 'Habari {{tenant_name}}, salio lako la kodi ni {{outstanding_balance}}. Kulipa, tumia PayBill {{paybill}}, akaunti {{collection_reference}}. Kagua bili yako ya sasa kwenye HOUZEY.'],
   },
   payment_deadline: {
     en: ['Upcoming payment deadline', 'Hello {{tenant_name}}, bill {{bill_reference}} for {{unit}} has a verified balance of {{eligible_balance}} due on {{due_date}}. Check the current bill in your HOUZEY portal.'],
@@ -129,7 +131,8 @@ async function resolveAudience(db, ctx, campaign) {
   const templates = unpackTemplates(campaign);
   const allTemplateText = Object.values(templates).flat().join(' ');
   const usesBalance = campaign.template === 'rent_reminder' || campaign.template === 'payment_deadline' || campaign.template === 'overdue_balance' ||
-    /{{\s*(eligible_balance|bill_reference|due_date)\s*}}/.test(allTemplateText);
+    /{{\s*(eligible_balance|outstanding_balance|bill_reference|due_date|paybill|collection_reference|building_code|house_number)\s*}}/.test(allTemplateText);
+  const requiresDestination = /{{\s*(paybill|collection_reference)\s*}}/.test(allTemplateText);
   const requested = filter.mode === 'selected' ? new Set(filter.tenancyIds) : null;
   const candidates = leases.filter(lease => !requested || requested.has(lease.id)).map(lease => {
     const unit = leaseUnit(ctx, lease);
@@ -143,6 +146,7 @@ async function resolveAudience(db, ctx, campaign) {
   requireInput(candidates.length <= maxRecipients, 'This audience is larger than the 40-recipient transaction limit. Narrow the audience first.', 413);
   const rows = [];
   for (const { lease, unit, bills } of candidates) {
+    const destination = tenantDestination(ctx.data.collection, lease, unit, ctx.config.property, today);
     const accounts = ctx.data.grants.filter(row => row.active && row.role === 'tenant' && row.scope === lease.id &&
       (!accountStates.has(row.subject) || accountStates.get(row.subject) === 'active'));
     const relevant = campaign.template === 'payment_deadline' ? bills.filter(row => row.due >= today && row.due <= addDays(today, 7))
@@ -153,7 +157,8 @@ async function resolveAudience(db, ctx, campaign) {
     let reason = !currentLeases.has(lease.id) ? 'Tenancy is no longer active'
       : !accounts.length ? 'No active tenant portal access'
       : usesBalance && ctx.data.enquiries.some(row => row.tenancy === lease.id && row.status === 'new') ? 'Payment evidence is awaiting review'
-        : usesBalance && balance <= 0 ? 'No eligible undisputed verified balance' : null;
+        : usesBalance && balance <= 0 ? 'No eligible undisputed verified balance'
+          : requiresDestination && !destination ? 'No approved current payment destination' : null;
     if (!reason && usesBalance) {
       if (notReminded.length) {
         // Do not remove successfully settled or disputed amounts; the rendered balance is recomputed from current issued evidence.
@@ -165,9 +170,15 @@ async function resolveAudience(db, ctx, campaign) {
     const values = {
       tenant_name: lease.name,
       property: ctx.config.property,
+      property_name: ctx.config.property,
       unit: unitLabel(unit),
       bill_reference: firstBill?.id,
       eligible_balance: balance > 0 ? new Intl.NumberFormat(locale === 'sw' ? 'sw-KE' : 'en-KE', { style: 'currency', currency: 'KES' }).format(balance / 100) : undefined,
+      outstanding_balance: balance > 0 ? new Intl.NumberFormat(locale === 'sw' ? 'sw-KE' : 'en-KE', { style: 'currency', currency: 'KES' }).format(balance / 100) : undefined,
+      building_code: destination?.buildingCode || undefined,
+      house_number: destination?.houseNumber || unit?.houseNumber || undefined,
+      paybill: destination?.paybill,
+      collection_reference: destination?.fields,
       due_date: firstBill?.due,
     };
     let title = '', body = '';

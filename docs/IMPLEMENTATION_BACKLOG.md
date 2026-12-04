@@ -2,7 +2,7 @@
 
 All work items are **unverified / planned** until mapped to the current repository and supported by test evidence. Do not infer completion from previous prototype screenshots. Dependencies are logical; parallelize bank onboarding, UI system, print hardware selection and baseline audit.
 
-The v0.9.5 Experience, Insights & Connect work is tracked separately in [the Slice 01 implementation status](refactor-v0.9.5/IMPLEMENTATION_STATUS.md) and its [acceptance tracker](refactor-v0.9.5/reference-pack/acceptance_tracker.csv). Slice 01 has local unit and browser evidence on a dedicated branch; it is not merged, deployed or accepted as a production release. E02 shared controls is the next proposed slice.
+The v0.9.5 Experience, Insights & Connect work is tracked separately in [the implementation status](refactor-v0.9.5/IMPLEMENTATION_STATUS.md) and its [acceptance tracker](refactor-v0.9.5/reference-pack/acceptance_tracker.csv). Slice 01 has local unit and browser evidence. The P0 collection-reference follow-up has local unit, integration and browser evidence on the feature branch; neither is merged or deployed as the current production release. E02 shared controls is the next proposed slice.
 
 | Epic | Priority | Deliverable | Dependencies | Acceptance IDs | Status |
 |---|---|---|---|---|---|
@@ -11,6 +11,7 @@ The v0.9.5 Experience, Insights & Connect work is tracked separately in [the Sli
 | E02 | P0 | Property register, census/import, units, tenant/lease lifecycle | E01 | PROP-01–03, LEASE-01 | Property checks and canonical CSV preview/import verified locally. Expanded import mapping and tenancy lifecycle pending |
 | E03 | P0 | Approved opening balances, ledger, billing, arrears, deposit/credit | E02 | FIN-01–04, BILL-01–02, ARR-01, LEASE-02 | Planned |
 | E04 | P0 | Manual payment inbox, receiving channels/accounts, claim, allocate, reversal, transfers, statement import | E03 | PAY-01,04–17 | Dual-channel setup, evidence and tenant assignment verified locally. Dedicated dual-account reconciliation pending |
+| E18 | P0 | Structured collection reference generation, effective-dated overrides, safe migration preview, tenant instructions and statement matching | E02/E04/E08 | REF-01–26 | Local implementation, 73-test unit/integration suite and 10 Edge scenarios verified; REF-26 has a remaining rendered-variable scenario; not deployed, production account configuration unchanged |
 | E05 | P0 | Immutable receipt snapshot, A4/80mm layouts, print/download/reprint | E03/E04; actual printers | DOC-01–06 | Planned |
 | E06 | P0 | KCB onboarding and adapter, sandbox/live verification both channels | Bank contract; E04 | PAY-02–04,16–17 | External dependency |
 | E07 | P0 | Notification outbox, in-app inbox, SMS delivery, reminder policy, tasks and internal threads | E01/E03/E04, SMS access | ALERT-01–04,07, ARR-03 | Scoped in-app alerts and tasks verified locally. Scheduled and external delivery pending |
@@ -29,7 +30,7 @@ The v0.9.5 Experience, Insights & Connect work is tracked separately in [the Sli
 
 - M0: Audit current repository, record gaps and test commands. Start KCB and SMS onboarding, obtain printer model and actual family data samples.
 - M1: Family can register properties/tenants and approve starting balances. One coherent app shell and permission model.
-- M2: End-to-end manual rent bill → verified payment → allocation → A4/80mm receipt → report/close. Two independent collection configurations; bank integration may remain disabled and labelled pending.
+- M2: End-to-end manual rent bill → verified payment → allocation → A4/80mm receipt → report/close. Two independent collection configurations, including effective-dated structured references; bank integration may remain disabled and labelled pending.
 - M3: Tenant portal, SMS, notification inbox and installable mobile experience working against real records. Safe field drafts and manual sync.
 - M4: Bank-approved live KCB events per channel, deduplication, outage recovery and statement comparison. Release each channel separately if bank readiness differs.
 - M5: Caretaker checklist/repair/expense workflows, utility operations and full reporting. Do not declare complete v1 while requested caretaker workflows are placeholders.

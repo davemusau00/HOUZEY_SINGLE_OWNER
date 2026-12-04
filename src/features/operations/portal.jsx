@@ -27,6 +27,12 @@ const swahili = {
   'Copy instructions': 'Nakili maelekezo', 'Instructions copied.': 'Maelekezo yamenakiliwa.',
   'Collection reference': 'Kumbukumbu ya malipo', 'Your property team has not added payment instructions.': 'Timu ya jengo bado haijaweka maelekezo ya malipo.',
   'PayBill number': 'Nambari ya PayBill', 'Account field': 'Sehemu ya akaunti', 'Reported payment destination': 'Malipo yalitumwa wapi',
+  'Account number': 'Nambari ya akaunti', 'Building': 'Jengo', 'House number': 'Nambari ya nyumba',
+  'Verified balance': 'Salio lililothibitishwa', 'Copy PayBill number': 'Nakili nambari ya PayBill',
+  'Copy account number': 'Nakili nambari ya akaunti', 'PayBill copied.': 'Nambari ya PayBill imenakiliwa.',
+  'Account number copied.': 'Nambari ya akaunti imenakiliwa.', 'Copy failed. Select and copy the value manually.': 'Imeshindikana kunakili. Chagua na unakili nambari mwenyewe.',
+  'Open M-PESA, choose Lipa na M-PESA, then Pay Bill. Enter the PayBill number and account number shown here. Check the payee name before confirming. Keep your M-PESA PIN private.':
+    'Fungua M-PESA. Chagua Lipa na M-PESA, kisha Lipa na PayBill. Weka nambari ya PayBill na nambari ya akaunti iliyo hapa. Hakikisha jina la mpokeaji kabla ya kuthibitisha. Usishiriki PIN yako ya M-PESA.',
   'Unknown or not listed': 'Haijulikani au haijaorodheshwa', 'Different or external recipient': 'Mpokeaji mwingine',
   'Reported destination': 'Mpokeaji aliyeripotiwa', 'Verified destination': 'Mpokeaji aliyethibitishwa',
   'Contact your property team to confirm where to pay.': 'Wasiliana na timu ya jengo uthibitishe mahali pa kulipa.',
@@ -140,7 +146,7 @@ function TenantTabs({ active, change, t, mobile }) {
 }
 
 function Tenant({ model, tab, send, busy, target, t, locale, print, change, help }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState('');
   const [statementPeriod, setStatementPeriod] = useState(model.finance.statements?.[0]?.period ?? 'all');
   const [historyPeriod, setHistoryPeriod] = useState('all');
   const [helpAction, setHelpAction] = useState(null);
@@ -167,14 +173,20 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
   const instructions = (locale === 'sw' ? model.settings.instructionsSw : model.settings.instructions) || model.settings.instructions;
   const destination = model.collection.destination;
   const structured = model.collection.configured;
-  const copyInstructions = destination
-    ? t('PayBill number') + ' ' + destination.paybill + '\n' + t('Account field') + ' ' + destination.fields
-    : instructions && term && instructions + '\n' + t('Collection reference') + ' ' + term.reference;
+  const copyInstructions = !destination && !structured && instructions && term
+    ? instructions + '\n' + t('Collection reference') + ' ' + term.reference : null;
+  const copyExact = async (value, type) => {
+    try { await navigator.clipboard.writeText(String(value)); setCopied(type); }
+    catch { setCopied('failed'); }
+  };
   const billDoc = bill => print({
     id: bill.id, title: t('Bill'), date: dayLabel(bill.issued), property: model.property,
     rows: [[t('Tenant'), lease?.name ?? '—'], [t('Due date'), dayLabel(bill.due)], [t('Month'), periodLabel(bill.period)],
       [t('Rent'), bill.rent], [t('Utilities'), bill.water], ...(bill.billingDetail ? [[t('Calculation'), bill.billingDetail]] : []),
-      [t('Amount'), bill.amount], [t('Balance'), bill.balance ?? t('Pending')]],
+      [t('Amount'), bill.amount], [t('Balance'), bill.balance ?? t('Pending')],
+      ...(bill.paybill && bill.reference ? [[t('PayBill number'), bill.paybill], [t('Account number'), bill.reference],
+        ...(bill.buildingCode ? [[t('Building'), bill.block || bill.buildingCode]] : []),
+        ...(bill.houseNumber ? [[t('House number'), bill.houseNumber]] : [])] : [])],
   });
   if (tab === 'Notices') return <Panel title={t('Notices')}>
     {[...model.deliveries].sort((a, b) => b.at.localeCompare(a.at)).map(row => <Reveal key={row.id} label={row.title} id={row.id}>
@@ -214,9 +226,12 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
       : statementPeriod === 'all' ? statement.rows.filter(([, value]) => typeof value === 'number' || value === null) : [];
     const tableRows = entries.map(row => [row.id, dayLabel(row.date), row.description, row.id,
       row.debit ?? '—', row.credit ?? '—']);
+    const paymentRows = destination ? [[t('PayBill number'), destination.paybill], [t('Account number'), destination.fields],
+      ...(destination.buildingName ? [[t('Building'), destination.buildingName]] : []),
+      ...(destination.houseNumber ? [[t('House number'), destination.houseNumber]] : [])] : [];
     const printable = { ...statement, id: snapshot?.statementId ?? (statementPeriod === 'all' ? statement.id : periodLabel(statementPeriod)),
       date: dayLabel(snapshot?.approvedAt ?? position?.asOf), status: snapshot ? t('Approved monthly statement') : statement.status,
-      rows: summaryValues, table: { labels: statement.table.labels, rows: tableRows } };
+      rows: [...summaryValues, ...paymentRows], table: { labels: statement.table.labels, rows: tableRows } };
     return <div className="stack">
       <Select label={t('Reporting month')} items={[[ 'all', t('All periods') ], ...statementPeriods.map(period => [period, periodLabel(period)])]}
         placeholder={null} value={statementPeriod} onChange={event => setStatementPeriod(event.target.value)} />
@@ -310,16 +325,27 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
     </Panel>
     <Panel title={t('Payment instructions')}>
       {destination ? <div className="ops-destination">
-        <div><small>{t('PayBill number')}</small><strong>{destination.paybill}</strong></div>
-        <div><small>{t('Account field')}</small><strong>{destination.fields}</strong></div>
+        {destination.buildingName && <div><small>{t('Building')}</small><strong>{destination.buildingName}</strong></div>}
+        {destination.houseNumber && <div><small>{t('House number')}</small><strong>{destination.houseNumber}</strong></div>}
+        <div><small>{t('PayBill number')}</small><strong>{destination.paybill}</strong>
+          <Button icon="copy" className="pilot-copy" onClick={() => copyExact(destination.paybill, 'paybill')}>{t('Copy PayBill number')}</Button>
+          {copied === 'paybill' && <small role="status">{t('PayBill copied.')}</small>}</div>
+        <div><small>{t('Account number')}</small><strong>{destination.fields}</strong>
+          <Button icon="copy" className="pilot-copy" onClick={() => copyExact(destination.fields, 'account')}>{t('Copy account number')}</Button>
+          {copied === 'account' && <small role="status">{t('Account number copied.')}</small>}</div>
       </div> : structured ? <p className="muted">{t('Contact your property team to confirm where to pay.')}</p> :
         instructions ? <p className="ops-preline">{instructions}</p> : <p className="muted">{t('Your property team has not added payment instructions.')}</p>}
       {!structured && term && <p>{t('Collection reference')} <strong>{term.reference}</strong></p>}
+      {destination && <>
+        <p><strong>{t('Verified balance')}</strong> · {model.finance.position?.due == null ? t('Pending') : kes(model.finance.position.due)}</p>
+        <p>{t('Open M-PESA, choose Lipa na M-PESA, then Pay Bill. Enter the PayBill number and account number shown here. Check the payee name before confirming. Keep your M-PESA PIN private.')}</p>
+      </>}
       {copyInstructions && <Button icon="copy" className="pilot-copy" onClick={async () => {
-        try { await navigator.clipboard.writeText(copyInstructions); setCopied(true); }
-        catch { setCopied(false); }
+        try { await navigator.clipboard.writeText(copyInstructions); setCopied('instructions'); }
+        catch { setCopied('failed'); }
       }}>{t('Copy instructions')}</Button>}
-      {copied && <p role="status">{t('Instructions copied.')}</p>}
+      {copied === 'instructions' && <p role="status">{t('Instructions copied.')}</p>}
+      {copied === 'failed' && <p role="status">{t('Copy failed. Select and copy the value manually.')}</p>}
     </Panel>
     <Panel title={t('Issued bills')}>
       <Table title={t('Issued bills')} linkRows labels={[t('Bill'), t('Month'), t('Due date'), t('Amount'), t('Balance'), t('Activity')]} empty={t('No bills have been issued.')}
