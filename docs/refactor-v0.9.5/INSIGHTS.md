@@ -1,6 +1,6 @@
 # HOUZEY v0.9.5 Slice 03: Insights and operational intelligence
 
-**Status:** implemented and locally verified in commit `8bdc328b08abcee81cee82349b3f56ef07370f71`, pushed on `refactor/v0.9.5-experience`. Production release evidence is pending. This evidence is not owner sign-off or full accessibility acceptance.
+**Status:** implemented and locally verified in commit `8bdc328b08abcee81cee82349b3f56ef07370f71`, pushed on `refactor/v0.9.5-experience`, and deployed on 4 December 2026 as release `0.9.5-3c188ac`. This evidence is not owner sign-off or full accessibility acceptance.
 
 ## Delivered behavior
 
@@ -51,3 +51,9 @@ Environment: Windows, Node.js 26.5.0, npm 11.17.0, Microsoft Edge, isolated SQLi
 | `git diff --check` | Passed before the slice commit. |
 
 The client bundle is 538.39 kB minified and Vite reports its existing 500 kB entry-chunk warning. Browser checks do not constitute keyboard-only, screen-reader, 200% zoom, Firefox/WebKit, or physical Android/iOS acceptance. IN-008 through IN-013 remain Partial where full CSV-to-ledger reconciliation, extreme-value matrices, every heatmap state, all drilldowns, printable layout and assistive-technology review remain open. KCB, SMS, device push delivery, real records, and two real monthly closes are not exercised by this slice.
+
+## Production cutover
+
+Release `0.9.5-3c188ac` is active at `/opt/houzey/current`; its exact archive SHA-256 is `b1cd52f1314ee7d90b9f6a51012f17c74276f39ecf0d94ace200e69c20f91f69`. The full release and routing evidence is in [Production deployment](../../PRODUCTION_DEPLOYMENT.md#production-release). The cutover changed only the Houzey current-release symlink and `houzey.service`; it did not change the schema, Nginx, DNS or other services. The schema 8 production database and account/property counts passed integrity checks before and after. The 0.9.4 release remains available for code rollback.
+
+Public HTTPS, TLS verification, HTTP-to-HTTPS redirect, health/readiness, anonymous account status, shell, JavaScript, CSS, manifest, service worker and offline page passed. Public files byte-match the verified release. The account status reports `needsSetup: false`; no authenticated production session was used, so owner and tenant browser flows are not claimed as live-verified. Automated fictional-account tests remain the authenticated workflow evidence.
