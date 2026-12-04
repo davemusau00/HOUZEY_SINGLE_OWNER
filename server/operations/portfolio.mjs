@@ -1,14 +1,41 @@
 import { readFileStats, scopedReportBooks } from './report-source.mjs';
-import { accessibleProperties } from './access.mjs';
-import { covers, staffRoles, todayInKenya, unitOccupancy } from '../../shared/operations.mjs';
+import { accessibleProperties, propertyContext, propertyMemberships } from './access.mjs';
+import { covers, moneyRoles, staffRoles, todayInKenya, unitName, unitOccupancy } from '../../shared/operations.mjs';
 import { periodDates } from '../books/inputs.mjs';
 import { propertyBooks, proofFor, receiptSummary } from './book-data.mjs';
 import { project } from '../books/accounting.mjs';
+import { checklistView } from './checklists.mjs';
+import { meterView } from './meters.mjs';
+import { dueState } from '../../shared/due-intelligence.mjs';
+
+function previousMonths(period, count) {
+  const [year, month] = period.split('-').map(Number);
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(Date.UTC(year, month - count + index, 1));
+    return date.toISOString().slice(0, 7);
+  });
+}
+
+async function reportingContexts(db, subject, contexts) {
+  const priority = ['operator', 'manager', 'finance', 'desk'];
+  const result = [];
+  for (const context of contexts) {
+    const membership = propertyMemberships(context)
+      .filter(item => staffRoles.includes(item.role))
+      .sort((a, b) => priority.indexOf(a.role) - priority.indexOf(b.role))[0];
+    if (membership) result.push(await propertyContext(db, context.id, subject, false, membership.id));
+  }
+  return result;
+}
 
 export async function portfolio(db, subject, params) {
   const [properties, books] = await Promise.all([accessibleProperties(db, subject), scopedReportBooks(db, subject)]);
   const today = todayInKenya();
-  const deskProperties = properties.filter(row => row.member.role === 'desk');
+  const operational = await reportingContexts(db, subject, properties);
+  const deskProperties = await Promise.all(properties.flatMap(row => {
+    const membership = propertyMemberships(row).find(item => item.role === 'desk');
+    return membership ? [propertyContext(db, row.id, subject, false, membership.id)] : [];
+  }));
   const deskBooks = (await Promise.all(deskProperties.map(row => propertyBooks(db, row.id)))).flat();
   const filedPeriods = [...new Set([...books, ...deskBooks].map(row => row.state.config.period))].sort().reverse();
   const periods = [...new Set([today.slice(0, 7), ...filedPeriods])].sort().reverse();
@@ -21,7 +48,6 @@ export async function portfolio(db, subject, params) {
     (!legalOwner || (row.state?.config ?? row.config).owner === legalOwner);
   const visible = books.filter(scope);
   const selected = visible.filter(row => row.state.config.period === period);
-  const operational = properties.filter(row => staffRoles.includes(row.member.role));
   const totals = { billed: 0, received: 0, collected: 0, due: 0, protected: 0, available: 0, repairs: 0,
     rent: 0, water: 0, deposits: 0, credit: 0, agencyFee: 0, overdue: 0, notOverdue: 0, bankFees: 0, nonRental: 0, unallocated: 0, disputed: 0, adjustments: 0 };
   const receipts = [];
@@ -29,6 +55,8 @@ export async function portfolio(db, subject, params) {
   const occupancy = new Map();
   const statements = [];
   const months = new Map();
+  const bookMonths = new Map();
+  const propertyBreakdown = new Map();
   const documents = [], accounts = [], channels = new Map(), unallocated = [], outstanding = [];
   const corrections = [], adjustments = [];
   const disputeByProperty = new Map(properties.map(ctx => [ctx.id, ctx.data.disputes ?? []]));
@@ -37,9 +65,12 @@ export async function portfolio(db, subject, params) {
     const config = state.config;
     const count = readFileStats(state.rentFile);
     const record = { property: config.property, owner: config.owner, propertyId: scope, bookId: id, period: config.period, stage };
+    bookMonths.set(config.period, (bookMonths.get(config.period) ?? 0) + 1);
     const proof = proofFor(state);
     if (proof) {
       const periodValue = months.get(config.period) ?? { period: config.period, billed: 0, received: 0, collected: 0, approved: 0 };
+      periodValue.bookCount = bookMonths.get(config.period) ?? 0;
+      periodValue.proofBooks = (periodValue.proofBooks ?? 0) + 1;
       periodValue.billed += proof.totals.billed;
       periodValue.approved += Number(!!state.close);
       periodValue.received += proof.totals.received + (proof.totals.unallocated ?? 0);
@@ -49,6 +80,20 @@ export async function portfolio(db, subject, params) {
     if (config.period !== period) continue;
     if (count.total) occupancy.set(scope, { ...record, ...count });
     if (!proof) continue;
+    const breakdown = propertyBreakdown.get(scope) ?? { property: config.property, propertyId: scope,
+      rentIssued: 0, rentApplied: 0, rentDue: 0, utilityIssued: 0, utilityApplied: 0, utilityDue: 0, maintenancePaid: 0 };
+    const issuedBills = state.issued?.bills ?? [];
+    const currentBillIds = new Set(issuedBills.map(bill => bill.id));
+    const currentProofBills = proof.bills.filter(bill => currentBillIds.has(bill.id));
+    const outstandingBills = proof.outstandingBills ?? [];
+    breakdown.rentIssued += issuedBills.reduce((sum, bill) => sum + bill.rent, 0);
+    breakdown.utilityIssued += issuedBills.reduce((sum, bill) => sum + bill.water, 0);
+    breakdown.rentApplied += currentProofBills.reduce((sum, bill) => sum + bill.rentPaid, 0);
+    breakdown.utilityApplied += currentProofBills.reduce((sum, bill) => sum + bill.waterPaid, 0);
+    breakdown.rentDue += outstandingBills.reduce((sum, bill) => sum + bill.rent, 0);
+    breakdown.utilityDue += outstandingBills.reduce((sum, bill) => sum + bill.water, 0);
+    breakdown.maintenancePaid += Math.abs(proof.totals.repairs ?? 0);
+    propertyBreakdown.set(scope, breakdown);
     totals.billed += proof.totals.billed;
     for (const bill of proof.bills) documents.push({ ...record, id: bill.id, kind: 'Bill', date: bill.issueDate,
       amount: (bill.issuedRent ?? bill.rent) + (bill.issuedWater ?? bill.water) });
@@ -120,7 +165,81 @@ export async function portfolio(db, subject, params) {
     const unconfirmed = ctx.data.units.filter(unit => unitOccupancy(unit, leased.has(unit.id), date) === 'unknown').length;
     occupancy.set(ctx.id, { property: ctx.config.property, propertyId: ctx.id, total: ctx.data.units.length, occupied: leased.size, unconfirmed, period });
   }
-  for (const ctx of operational.filter(row => row.member.role === 'desk' && scope(row))) {
+  const unitHeatmap = [];
+  const expiryLimit = new Date(Date.parse(today + 'T00:00:00Z') + 60 * 86_400_000).toISOString().slice(0, 10);
+  for (const ctx of operational.filter(scope)) {
+    const activeLeases = new Set(ctx.data.tenancies.filter(lease => lease.terms.some(term => covers(term, today))).map(lease => lease.unit));
+    const trackLeaseExpiry = ['operator', 'manager'].includes(ctx.member.role);
+    const leaseExpiryByUnit = new Map();
+    if (trackLeaseExpiry) for (const lease of ctx.data.tenancies) {
+      const term = lease.terms.find(item => covers(item, today));
+      if (!term?.end || term.end < today || term.end > expiryLimit) continue;
+      const days = Math.round((Date.parse(term.end + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86_400_000);
+      leaseExpiryByUnit.set(lease.unit, days);
+    }
+    const repairs = Map.groupBy(ctx.data.repairs.filter(row => row.status !== 'closed'), row => row.unit);
+    const [checklists, readings] = await Promise.all([checklistView(db, ctx), meterView(db, ctx)]);
+    const templates = new Map((checklists?.templates ?? []).map(row => [row.id, row]));
+    const checklistCounts = new Map();
+    for (const run of checklists?.runs ?? []) {
+      if (run.due > today || run.status === 'approved') continue;
+      const unit = templates.get(run.template)?.unit;
+      if (unit) checklistCounts.set(unit, (checklistCounts.get(unit) ?? 0) + 1);
+    }
+    const readingCounts = new Map();
+    for (const reading of readings ?? []) {
+      if (!['review', 'returned'].includes(reading.status)) continue;
+      readingCounts.set(reading.unit_id, (readingCounts.get(reading.unit_id) ?? 0) + 1);
+    }
+    const paymentByUnit = new Map();
+    if (moneyRoles.includes(ctx.member.role)) {
+      const tenancies = new Map(ctx.data.tenancies.map(lease => [lease.id, lease.unit]));
+      for (const book of selected.filter(row => row.propertyId === ctx.id)) {
+        const proof = proofFor(book.state);
+        for (const bill of proof?.bills ?? []) {
+          if ((bill.period ?? book.state.config.period) !== period) continue;
+          const unitId = tenancies.get(bill.tenancy);
+          if (!unitId) continue;
+          const total = paymentByUnit.get(unitId) ?? { issued: 0, amount: 0, applied: 0, review: false, dueBills: [] };
+          const issued = (bill.issuedRent ?? bill.rent) + (bill.issuedWater ?? bill.water);
+          total.issued += issued;
+          total.amount += bill.rent + bill.water;
+          total.applied += bill.rentPaid + bill.waterPaid;
+          total.dueBills.push({ due: bill.due, issued: bill.issueDate, balance: bill.balance });
+          total.review ||= (ctx.data.disputes ?? []).some(row => row.status === 'open' && row.bill === bill.id) ||
+            ctx.data.enquiries.some(row => row.status === 'new' && row.tenancy === bill.tenancy);
+          paymentByUnit.set(unitId, total);
+        }
+      }
+    }
+    for (const unit of ctx.data.units) {
+      const openRepairs = repairs.get(unit.id) ?? [];
+      const checks = checklistCounts.get(unit.id) ?? 0;
+      const pendingReadings = readingCounts.get(unit.id) ?? 0;
+      const occupancyState = unitOccupancy(unit, activeLeases.has(unit.id), today);
+      const payment = paymentByUnit.get(unit.id);
+      const paymentStatus = !moneyRoles.includes(ctx.member.role) ? undefined : !payment ? 'not_issued' : payment.review ? 'review' :
+        payment.applied >= payment.issued && payment.issued > 0 ? 'paid' : payment.applied > 0 ? 'partial' :
+          payment.amount < payment.issued ? 'adjusted' : 'due';
+      const oldestDue = payment?.dueBills.filter(bill => Number.isSafeInteger(bill.balance) && bill.balance > 0)
+        .sort((a, b) => (a.due ?? '9999-12-31').localeCompare(b.due ?? '9999-12-31'))[0];
+      const dueStatus = !payment ? 'not_issued' : oldestDue
+        ? dueState({ ...oldestDue, asOf, balance: oldestDue.balance }).id : 'none';
+      unitHeatmap.push({ propertyId: ctx.id, property: ctx.config.property, id: unit.id,
+        code: unit.code, block: unit.block, floor: unit.floor, type: unit.type,
+        condition: unit.census?.condition ?? 'unknown',
+        occupancy: occupancyState, repairs: openRepairs.length,
+        urgentRepairs: openRepairs.filter(row => row.priority === 'urgent').length,
+        checklists: checks, readings: pendingReadings,
+        ...(trackLeaseExpiry && { leaseExpiryDays: leaseExpiryByUnit.get(unit.id) ?? null }),
+        ...(paymentStatus && { paymentStatus }),
+        ...(moneyRoles.includes(ctx.member.role) && { dueStatus }),
+        status: openRepairs.some(row => row.priority === 'urgent') || checks || pendingReadings ? 'attention' :
+          openRepairs.length ? 'active' : occupancyState,
+      });
+    }
+  }
+  for (const ctx of deskProperties.filter(scope)) {
     const filed = deskBooks.filter(row => row.propertyId === ctx.id && row.state.config.period === period && !selected.some(book => book.id === row.id));
     for (const { state, id } of filed) {
       const record = { property: ctx.config.property, propertyId: ctx.id, bookId: id, period };
@@ -137,15 +256,42 @@ export async function portfolio(db, subject, params) {
       }
     }
   }
+  const rentIssued = selected.reduce((sum, book) => sum + (book.state.issued?.bills ?? []).reduce((amount, bill) => amount + bill.rent, 0), 0);
+  const rentApplied = selected.reduce((sum, book) => {
+    const proof = proofFor(book.state);
+    const currentBills = new Set((book.state.issued?.bills ?? []).map(bill => bill.id));
+    return sum + (proof?.bills ?? []).filter(bill => currentBills.has(bill.id)).reduce((amount, bill) => amount + bill.rentPaid, 0);
+  }, 0);
+  const proofBooks = selected.filter(book => proofFor(book.state)).length;
+  const rentCollection = { issued: rentIssued, applied: rentApplied, proofBooks, bookCount: selected.length,
+    available: selected.length > 0 && proofBooks === selected.length && rentIssued > 0 };
+  const leaseExpiries = operational.filter(ctx => ['operator', 'manager'].includes(ctx.member.role) && scope(ctx)).flatMap(ctx => {
+    const units = new Map(ctx.data.units.map(unit => [unit.id, unit]));
+    return ctx.data.tenancies.flatMap(lease => {
+      const term = lease.terms.find(item => covers(item, today));
+      if (!term?.end || term.end < today || term.end > expiryLimit) return [];
+      const days = Math.round((Date.parse(term.end + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86_400_000);
+      const unit = units.get(lease.unit);
+      return [{ propertyId: ctx.id, tenancyId: lease.id, property: ctx.config.property,
+        unit: unit ? unitName(unit) : 'Unit', end: term.end, days }];
+    });
+  }).sort((a, b) => a.end.localeCompare(b.end));
   const choices = new Map(operational.map(ctx => [ctx.id, ctx.config.property]));
   for (const row of books) choices.set(row.propertyId, row.state.config.property);
   const owners = [...new Set([...operational.map(ctx => ctx.config.owner), ...books.map(row => row.state.config.owner)])].sort();
   return { period, periods, asOf, owners, selectedOwner: legalOwner, selectedProperty: propertyId,
     properties: [...choices].map(([id, name]) => ({ id, name })), totals, receipts, arrears, outstanding,
     accounts, unallocated, corrections, adjustments, channels: [...channels.values()].sort((a, b) => b.amount - a.amount),
-    occupancy: [...occupancy.values()], statements, documents, books: selected.map(({ id, stage, state, propertyId }) =>
+    occupancy: [...occupancy.values()], rentCollection, leaseExpiries, propertyBreakdown: [...propertyBreakdown.values()],
+    unitHeatmap, statements, documents, books: selected.map(({ id, stage, state, propertyId }) =>
       ({ id, stage, propertyId, property: state.config.property, period, approved: !!state.close, proof: state.issued ? readFileStats(state.rentFile) : null })),
-    trend: [...months.values()].sort((a, b) => a.period.localeCompare(b.period)).slice(-12),
+    trend: previousMonths(period, 12).map(month => {
+      const row = months.get(month);
+      const bookCount = bookMonths.get(month) ?? 0;
+      const proofBooks = row?.proofBooks ?? 0;
+      return row ? { ...row, bookCount, proofBooks, available: proofBooks > 0, partial: proofBooks < bookCount } :
+        { period: month, bookCount, proofBooks, available: false, partial: false };
+    }),
     approved: selected.filter(row => row.state.close).length,
   };
 }

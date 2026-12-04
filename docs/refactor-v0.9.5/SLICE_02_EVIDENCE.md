@@ -1,6 +1,6 @@
 # v0.9.5 Slice 02: Experience and tenant workflows
 
-**Status:** implemented in the isolated `refactor/v0.9.5-experience` candidate and locally verified on 4 December 2026. Slice commit is being recorded separately from Slice 03. This is not a production release.
+**Status:** implemented and locally verified on 4 December 2026 in the isolated `refactor/v0.9.5-experience` candidate. Slice commit: `05ce952` (`feat(experience): complete tenant workflows and shared interactions`). The following Slice 03 commit is separate. Production status is recorded in `docs/PRODUCTION_DEPLOYMENT.md` after cutover.
 
 ## Delivered behavior
 

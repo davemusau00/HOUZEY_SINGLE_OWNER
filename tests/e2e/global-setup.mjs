@@ -47,7 +47,7 @@ export default async function globalSetup() {
         }
         safeLines.push(line);
         if (line.includes('HOUZEY phone sign-in rehearsal at http://127.0.0.1:' + port + '/')) listening = true;
-        if (listening && credentials.has('0700000001') && credentials.has('0700000002')) {
+        if (listening && credentials.has('0700000001') && credentials.has('0700000002') && credentials.has('0700000009')) {
           clearTimeout(timer);
           resolve();
         }
@@ -57,13 +57,15 @@ export default async function globalSetup() {
 
   try {
     await ready;
-    if (!credentials.has('0700000006')) throw new Error('The isolated tenant rehearsal account is missing.');
+    if (!credentials.has('0700000006') || !credentials.has('0700000009')) throw new Error('An isolated tenant or caretaker rehearsal account is missing.');
     process.env.HOUZEY_E2E_OWNER_PHONE = '0700000001';
     process.env.HOUZEY_E2E_OWNER_PASSWORD = credentials.get('0700000001');
     process.env.HOUZEY_E2E_MANAGER_PHONE = '0700000002';
     process.env.HOUZEY_E2E_MANAGER_PASSWORD = credentials.get('0700000002');
     process.env.HOUZEY_E2E_TENANT_PHONE = '0700000006';
     process.env.HOUZEY_E2E_TENANT_PASSWORD = credentials.get('0700000006');
+    process.env.HOUZEY_E2E_CARETAKER_PHONE = '0700000009';
+    process.env.HOUZEY_E2E_CARETAKER_PASSWORD = credentials.get('0700000009');
     await wait(100);
   } catch (error) {
     child.kill('SIGTERM');

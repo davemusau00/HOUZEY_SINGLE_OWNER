@@ -83,6 +83,12 @@ const swahili = {
   'Start work': 'Anza kazi', 'Mark work done': 'Weka kuwa imekamilika', 'Next step': 'Hatua inayofuata', 'Work update': 'Maelezo ya kazi',
   'Update visible to the tenant': 'Ujumbe unaoonekana kwa mpangaji', 'Save repair update': 'Hifadhi taarifa ya kazi',
   'Field notes': 'Maelezo ya ukaguzi', 'Add a field note': 'Ongeza maelezo', 'Note type': 'Aina ya taarifa', 'Unit': 'Chumba',
+  'Today on site': 'Kazi za leo', 'Field tasks and local draft status; no financial approvals are available here.': 'Kazi za eneo na hali ya rasimu; hakuna idhini za fedha hapa.',
+  'Assigned repairs': 'Matengenezo uliyopangiwa', 'Open work': 'Kazi zilizo wazi', 'Checklists due': 'Orodha za ukaguzi zinazostahili',
+  'Due or returned': 'Zinazostahili au zimerudishwa', 'Awaiting review or correction': 'Zinasubiri ukaguzi au marekebisho',
+  'Spending requests': 'Maombi ya matumizi', 'Review or invoice follow-up': 'Ukaguzi au ufuatiliaji wa ankara',
+  'Unread messages': 'Ujumbe ambao haujasomwa', 'Local drafts': 'Rasimu zilizohifadhiwa hapa',
+  'Submit when ready': 'Wasilisha ukimaliza', 'Waiting for a connection': 'Inasubiri muunganisho',
   'Reading': 'Usomaji wa mita', 'Inspection': 'Ukaguzi', 'Handover': 'Makabidhiano', 'Observation': 'Maelezo',
   'Submit field note': 'Tuma maelezo', 'No field notes yet.': 'Bado hakuna maelezo.',
   'Saved on this device': 'Imehifadhiwa kwenye kifaa hiki', 'Drafts expire after 24 hours.': 'Rasimu huisha baada ya saa 24.',
@@ -390,6 +396,12 @@ export function Portal({ model, busy, send, target, tab: selected, go, print, he
 function Caretaker({ model, tab, busy, send, target, t, change, go }) {
   const drafts = useFieldDrafts(model);
   const tray = <DraftTray drafts={drafts} version={model.version} send={send} busy={busy} t={t} />;
+  const openRepairs = model.repairs.filter(row => row.status !== 'closed');
+  const dueChecks = (model.checklists?.runs ?? []).filter(row => row.due <= todayInKenya() &&
+    ['scheduled', 'overdue', 'in_progress', 'returned'].includes(row.status));
+  const readingFollowups = (model.readings ?? []).filter(row => ['review', 'returned'].includes(row.status));
+  const pendingExpenses = (model.expenseRequests ?? []).filter(row => ['review', 'incurred', 'returned'].includes(row.status));
+  const unreadThreads = model.threads.filter(row => row.unread);
   if (tab === 'Expenses') return <div className="stack"><SpendingRequests model={model} target={target} send={send} busy={busy} drafts={drafts} />{tray}</div>;
   if (tab === 'Messages') return <Inbox model={model} target={target} send={send} busy={busy} t={t}
     select={(id, unread) => { change('Messages', id); if (unread) void send('thread-read', { id }); }} />;
@@ -398,10 +410,17 @@ function Caretaker({ model, tab, busy, send, target, t, change, go }) {
   </Panel>;
   return <div className="stack">
     {!drafts.online && <p className="pilot-info" role="status">{t('You’re offline. Save a draft on this device and submit it after reconnecting.')}</p>}
-    {tab === 'Today' && <div className="inline"><Tag tone="blue">{t('Assigned jobs')} · {model.repairs.filter(row => row.status !== 'closed').length}</Tag>
-      <Tag>{t('Units')} · {model.units.length}</Tag>
-      <Button icon="checklist" onClick={() => go({ view: 'checklists', scope: model.id })}>{t('Checklists')}</Button>
-      <Button icon="document" onClick={() => go({ view: 'readings', scope: model.id })}>{t('Meter readings')}</Button></div>}
+    {tab === 'Today' && <Panel title={t('Today on site')} subtitle={t('Field tasks and local draft status; no financial approvals are available here.')}>
+      <div className="analytics-work-summary ops-caretaker-summary">
+        <button type="button" onClick={() => change('Repairs')}><strong>{openRepairs.length}</strong><span>{t('Assigned repairs')}</span><small>{t('Open work')}</small></button>
+        <button type="button" onClick={() => go({ view: 'checklists', scope: model.id })}><strong>{dueChecks.length}</strong><span>{t('Checklists due')}</span><small>{t('Due or returned')}</small></button>
+        <button type="button" onClick={() => go({ view: 'readings', scope: model.id })}><strong>{readingFollowups.length}</strong><span>{t('Meter readings')}</span><small>{t('Awaiting review or correction')}</small></button>
+        <button type="button" onClick={() => change('Expenses')}><strong>{pendingExpenses.length}</strong><span>{t('Spending requests')}</span><small>{t('Review or invoice follow-up')}</small></button>
+        <button type="button" onClick={() => change('Messages')}><strong>{unreadThreads.length}</strong><span>{t('Unread messages')}</span><small>{t('Team inbox')}</small></button>
+        <div><strong>{drafts.rows.length}</strong><span>{t('Local drafts')}</span><small>{drafts.online ? t('Submit when ready') : t('Waiting for a connection')}</small></div>
+      </div>
+      <div className="inline"><Tag>{t('Units')} · {model.units.length}</Tag></div>
+    </Panel>}
     <Repairs model={model} send={send} busy={busy} target={target} t={t} drafts={drafts} />
     {tray}
   </div>;

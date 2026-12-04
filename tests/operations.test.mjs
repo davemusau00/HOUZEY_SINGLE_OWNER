@@ -6,6 +6,8 @@ import test from 'node:test';
 import { openLocalDatabase } from '../server/db/sqlite.mjs';
 import { apiRequest } from '../server/http.mjs';
 import { digest } from '../server/books/commands.mjs';
+import { dueState } from '../shared/due-intelligence.mjs';
+import { todayInKenya } from '../shared/operations.mjs';
 
 const origin = 'https://houzey.test';
 const owner = 'acacia-operator';
@@ -299,6 +301,10 @@ test('portals and document reports project approved records with isolated tenanc
     const aliBill = closed.proof.bills.find(row => row.tenancy === ali).id;
     await ops(db, p, 'dispute-open', { bill: aliBill, amount: 250_000, note: 'Check the utility line.' }, { subject: secondTenant });
     await grant(db, p, clerk, 'finance');
+    const expiryUnit = (await addUnit(db, p, '103')).target;
+    const today = todayInKenya();
+    const expiry = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 86_400_000).toISOString().slice(0, 10);
+    await ops(db, p, 'lease-create', { ...leaseBody(expiryUnit, 'Expiry Fixture Tenant', 'EXPIRY103'), start: '2020-01-01', end: expiry });
     const tenant = await view(db, p, firstTenant);
     assert.equal(tenant.finance.bills.length, 1);
     assert.equal(tenant.finance.bills[0].verifiedApplied, 1_000_000);
@@ -322,12 +328,46 @@ test('portals and document reports project approved records with isolated tenanc
     const report = await call(db, '/portfolio?period=2026-06');
     assert.equal(report.totals.billed, 2_000_000);
     assert.equal(report.totals.due, 1_000_000);
+    assert.deepEqual(report.rentCollection, { issued: 2_000_000, applied: 1_000_000, proofBooks: 1, bookCount: 1, available: true });
     assert.equal(report.documents.some(row => row.id === receipt.id), true);
     assert.equal(report.occupancy[0].occupied, 2);
+    const june = report.trend.find(row => row.period === '2026-06');
+    const may = report.trend.find(row => row.period === '2026-05');
+    assert.equal(report.trend.length, 12);
+    assert.equal(june.available, true);
+    assert.equal(june.collected, report.totals.collected);
+    assert.equal(may.available, false);
+    assert.equal(may.bookCount, 0);
+    assert.equal(Object.hasOwn(may, 'collected'), false);
+    assert.equal(report.unitHeatmap.length, 3);
+    assert.equal(report.unitHeatmap.some(row => row.code === '101' && row.occupancy === 'occupied'), true);
+    assert.equal(report.unitHeatmap.some(row => 'tenant' in row || 'name' in row), false);
+    assert.equal(report.unitHeatmap.find(row => row.code === '101').paymentStatus, 'paid');
+    assert.equal(report.unitHeatmap.find(row => row.code === '102').paymentStatus, 'review');
+    assert.equal(report.unitHeatmap.find(row => row.code === '101').dueStatus, 'none');
+    assert.equal(report.unitHeatmap.find(row => row.code === '103').paymentStatus, 'not_issued');
+    assert.equal(report.unitHeatmap.find(row => row.code === '103').leaseExpiryDays, 30);
+    const aliDueBill = closed.proof.bills.find(row => row.tenancy === ali);
+    assert.equal(report.unitHeatmap.find(row => row.code === '102').dueStatus,
+      dueState({ due: aliDueBill.due, issued: aliDueBill.issueDate, asOf: report.asOf, balance: aliDueBill.balance }).id);
+    assert.deepEqual(report.propertyBreakdown, [{ property: 'Acacia Court', propertyId: p.id,
+      rentIssued: 2_000_000, rentApplied: 1_000_000, rentDue: 1_000_000,
+      utilityIssued: 0, utilityApplied: 0, utilityDue: 0, maintenancePaid: 0 }]);
+    assert.deepEqual(report.leaseExpiries.map(row => ({ unit: row.unit, end: row.end, days: row.days })),
+      [{ unit: 'A / 103', end: expiry, days: 30 }]);
+    assert.equal('name' in report.leaseExpiries[0], false);
     const desk = await call(db, '/portfolio?period=2026-06', { subject: 'front-desk' });
     assert.ok(desk.documents.some(row => row.kind === 'Receipt' && row.print));
     assert.equal(desk.totals.protected, 0);
+    assert.equal(desk.unitHeatmap.some(row => 'paymentStatus' in row), false);
+    assert.equal(desk.unitHeatmap.some(row => 'dueStatus' in row), false);
+    assert.deepEqual(desk.leaseExpiries, []);
     assert.deepEqual(desk.statements, []);
+    const finance = await call(db, '/portfolio?period=2026-06', { subject: clerk });
+    assert.equal(finance.unitHeatmap.find(row => row.code === '101').paymentStatus, 'paid');
+    assert.equal(Object.hasOwn(finance.unitHeatmap.find(row => row.code === '103'), 'leaseExpiryDays'), false);
+    const tenantReport = await call(db, '/portfolio?period=2026-06', { subject: firstTenant });
+    assert.deepEqual(tenantReport.unitHeatmap, []);
     await call(db, '/books/' + closed.id, { subject: 'front-desk', status: 404 });
     const hidden = await call(db, '/portfolio?period=2026-06', { subject: outsider });
     assert.deepEqual(hidden.documents, []);

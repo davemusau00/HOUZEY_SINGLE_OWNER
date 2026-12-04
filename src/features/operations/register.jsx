@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Tag } from '../../components.jsx';
 import { covers, minorFromInput, moneyRoles, todayInKenya, unitConditions, unitName, unitOccupancy, walkRoles } from '../../../shared/operations.mjs';
 import { dayLabel, kes, periodLabel } from '../../lib/format.mjs';
@@ -30,8 +30,15 @@ function UnitForm({ unit, send, busy }) {
   </CommandForm>;
 }
 
-export function Units({ model, send, busy, go, openBook }) {
-  const [query, setQuery] = useState('');
+export function Units({ model, send, busy, go, openBook, target }) {
+  const [query, setQuery] = useState(() => {
+    const selected = model.units.find(row => row.id === target);
+    return selected ? unitName(selected) : '';
+  });
+  useEffect(() => {
+    const selected = model.units.find(row => row.id === target);
+    if (selected) setQuery(unitName(selected));
+  }, [target, model.units]);
   const edit = ['operator', 'manager'].includes(model.role);
   const date = todayInKenya();
   const leased = new Map(model.tenancies.filter(row => row.terms.some(term => covers(term, date))).map(row => [row.unit, row]));

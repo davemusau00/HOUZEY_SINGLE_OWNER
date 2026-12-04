@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 async function signIn(page, identity = 'owner') {
-  const prefix = { owner: 'OWNER', manager: 'MANAGER', tenant: 'TENANT' }[identity];
+  const prefix = { owner: 'OWNER', manager: 'MANAGER', tenant: 'TENANT', caretaker: 'CARETAKER' }[identity];
   const phone = process.env['HOUZEY_E2E_' + prefix + '_PHONE'];
   const password = process.env['HOUZEY_E2E_' + prefix + '_PASSWORD'];
   if (!phone || !password) throw new Error('The isolated rehearsal credentials are missing.');
@@ -70,7 +70,7 @@ test('mobile account sheet protects unsaved password input and retains push sett
 test('due-date buckets filter the scoped report rows and preserve amount/count totals', async ({ page }) => {
   await signIn(page);
   await page.goto('/?view=reports');
-  await expect(page.getByRole('heading', { name: 'Portfolio finance' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
   await page.getByLabel('Reporting month').selectOption({ label: 'June 2026' });
   await page.getByRole('button', { name: 'Arrears', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Due-date outlook' })).toBeVisible();
@@ -86,6 +86,38 @@ test('due-date buckets filter the scoped report rows and preserve amount/count t
   await page.screenshot({ path: 'test-results/experience-slice-01/evidence/due-date-drilldown.png', fullPage: true });
   await bucket.click();
   await expect(bucket).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('analytics expose keyboard-readable monthly evidence and preserve missing periods', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/?view=today');
+  await page.locator('.ops-filter-bar').getByLabel('Property').selectOption({ label: 'Acacia Court' });
+  await expect(page.getByRole('heading', { name: 'Same-period rent coverage' })).toBeVisible();
+  await expect(page.locator('.analytics-ring strong')).toHaveText('N/A');
+  await page.getByLabel('Reporting month').selectOption({ label: 'June 2026' });
+  await expect(page.locator('.analytics-ring strong')).not.toHaveText('N/A');
+  const unitMap = page.locator('.analytics-unit-map-wrap');
+  await unitMap.getByRole('button', { name: 'Rent', exact: true }).click();
+  await expect(unitMap.getByText(/Due urgency:/).first()).toBeVisible();
+  await unitMap.getByRole('button', { name: 'Maintenance', exact: true }).click();
+  await expect(unitMap.getByText(/Condition:/).first()).toBeVisible();
+  await unitMap.getByRole('button', { name: 'Lease expiry', exact: true }).click();
+  await expect(unitMap.getByText(/Lease ends in|No lease term ends within 60 days/).first()).toBeVisible();
+  await page.goto('/?view=reports&period=2026-06');
+  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
+  const chart = page.getByRole('heading', { name: 'Rent allocations recorded by book month' }).locator('xpath=../../..');
+  await chart.getByText('View data table').click();
+  await expect(chart.getByText('No issued book data').first()).toBeVisible();
+  const june = chart.getByRole('button', { name: 'June 2026' });
+  await expect(june).toBeVisible();
+  await june.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Reporting month')).toHaveValue('2026-06');
+  await expect(page.getByRole('button', { name: 'Print chart' })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Export chart CSV' })).toHaveCount(2);
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
+    .toBeLessThanOrEqual(1);
 });
 
 test('single-property context and repair choices retain supported values', async ({ page }) => {
@@ -233,4 +265,20 @@ test('tenant context, self-service, notices, statements and language work on mob
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
       .toBeLessThanOrEqual(1);
   }
+});
+
+test('caretaker home prioritizes scoped field tasks, review status and local drafts', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, 'caretaker');
+  await page.goto('/?view=portal');
+  await expect(page.getByRole('heading', { name: 'Acacia Court' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today on site' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Assigned repairs/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Checklists due/ })).toBeVisible();
+  await expect(page.locator('.ops-caretaker-summary').getByRole('button', { name: /Meter readings/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Spending requests/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Unread messages/ })).toBeVisible();
+  await expect(page.getByText(/Local drafts/)).toBeVisible();
+  await expect(page.getByText(/KSh\s/)).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });
