@@ -13,6 +13,7 @@ import { applyBillingPolicy } from './billing-policy.mjs';
 import { applyArrears } from './arrears.mjs';
 import { attachEvidence } from './evidence-files.mjs';
 import { digest } from '../books/commands.mjs';
+import { applyCampaignAction } from './campaigns.mjs';
 
 const uuid = () => crypto.randomUUID();
 const find = (rows, id) => rows.find(row => row.id === id);
@@ -73,9 +74,9 @@ export async function applyOperation(db, ctx, action, input, at) {
   const active = team(data, owner);
   const recipients = list => active.filter(account => list.includes(account.role)).map(account => account.subject);
   const tenants = id => data.grants.filter(row => row.active && row.role === 'tenant' && row.scope === id).map(row => row.subject);
-  const emit = (subjects, title, view, target) => {
+  const emit = (subjects, title, view, target, metadata = {}) => {
     for (const person of new Set(subjects.filter(person => person && person !== subject))) {
-      data.alerts.unshift({ id: uuid(), subject: person, title, view, target, at, read: false });
+      data.alerts.unshift({ id: uuid(), subject: person, title, view, target, at, read: false, ...metadata });
     }
   };
   const saveRepairUpdate = (repair, status, note, tenantNote) => {
@@ -92,7 +93,18 @@ export async function applyOperation(db, ctx, action, input, at) {
     case 'dispute-open':
     case 'dispute-review':
     case 'arrears-remind':
+    case 'promise-create':
+    case 'promise-revise':
+    case 'promise-contact':
+    case 'promise-mark-missed':
+    case 'promise-fulfill':
+    case 'promise-cancel':
       return applyArrears(db, ctx, action, input, at, emit, tenants, recipients(moneyRoles));
+    case 'campaign-draft':
+    case 'campaign-preview':
+    case 'campaign-confirm':
+    case 'campaign-cancel':
+      return applyCampaignAction(db, ctx, action, input, at, emit);
     case 'billing-propose':
     case 'billing-review':
       return applyBillingPolicy(ctx, action, input, at, emit);

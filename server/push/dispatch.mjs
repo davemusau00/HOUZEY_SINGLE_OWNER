@@ -75,12 +75,14 @@ async function mayReceive(db, job) {
     const thread = ctx.data.threads.find(row => row.id === job.target);
     return thread && canReadThread(ctx, thread);
   }
-  return job.view === 'portal' && ctx.member.role === 'tenant' && ctx.data.deliveries.some(row =>
-    row.id === job.target && row.tenancy === ctx.member.scope && row.status === 'delivered');
+  return job.view === 'portal' && ctx.member.role === 'tenant' && (ctx.data.deliveries.some(row =>
+    row.id === job.target && row.tenancy === ctx.member.scope && row.status === 'delivered') ||
+    (ctx.data.promises ?? []).some(row => row.id === job.target && row.tenancy === ctx.member.scope));
 }
 
-const removeJob = (db, job, claim) => db.prepare('delete from erp_push_job where alert_id=? and endpoint=? and claimed_at=?')
-  .bind(job.alert_id, job.endpoint, claim).run();
+const removeJobWrite = (db, job, claim) => db.prepare('delete from erp_push_job where alert_id=? and endpoint=? and claimed_at=?')
+  .bind(job.alert_id, job.endpoint, claim);
+const removeJob = (db, job, claim) => removeJobWrite(db, job, claim).run();
 
 function nextRetry(now, retryAfter, attempt) {
   const providerDelay = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - now;
@@ -91,6 +93,8 @@ export async function dispatchPushJobs(db, send, { clock = Date.now, stopped = (
   const now = clock();
   const at = timestamp(now);
   await db.batch([
+    db.prepare(`update erp_push_delivery set status='expired',updated_at=? where status in ('queued','processing') and created_at<=?`)
+      .bind(at, timestamp(now - lifetimeMs)),
     db.prepare('delete from erp_push_job where created_at<=? or claimed_at<=?')
       .bind(timestamp(now - lifetimeMs), timestamp(now - claimLifetimeMs)),
     db.prepare('delete from erp_push_subscription where expires_at<=?').bind(at),
@@ -104,11 +108,17 @@ export async function dispatchPushJobs(db, send, { clock = Date.now, stopped = (
       where alert_id=? and endpoint=? and claimed_at is null and next_attempt_at<=? returning attempts`,
     claim, job.alert_id, job.endpoint, claim);
     if (!claimed) continue;
+    await db.prepare(`update erp_push_delivery set status='processing',attempts=?,updated_at=? where alert_id=? and endpoint=?`)
+      .bind(claimed.attempts, claim, job.alert_id, job.endpoint).run();
     const expires = Date.parse(job.created_at) + lifetimeMs;
     const ttl = Math.floor((expires - clock()) / 1000);
     const device = await currentDevice(db, job, claim);
     if (!Number.isFinite(ttl) || ttl <= 0 || !device || !validPushEndpoint(job.endpoint) || !await mayReceive(db, job)) {
-      await removeJob(db, job, claim);
+      await db.batch([
+        db.prepare(`update erp_push_delivery set status='expired',updated_at=? where alert_id=? and endpoint=?`)
+          .bind(timestamp(clock()), job.alert_id, job.endpoint),
+        removeJobWrite(db, job, claim),
+      ]);
       continue;
     }
     let result;
@@ -117,10 +127,19 @@ export async function dispatchPushJobs(db, send, { clock = Date.now, stopped = (
       reportFailure('transport failure');
       const retry = nextRetry(clock(), null, claimed.attempts);
       if (claimed.attempts < maxAttempts && retry < expires) {
-        await db.prepare(`update erp_push_job set claimed_at=null,next_attempt_at=?
-          where alert_id=? and endpoint=? and claimed_at=?`)
-          .bind(timestamp(retry), job.alert_id, job.endpoint, claim).run();
-      } else await removeJob(db, job, claim);
+        await db.batch([
+          db.prepare(`update erp_push_job set claimed_at=null,next_attempt_at=? where alert_id=? and endpoint=? and claimed_at=?`)
+            .bind(timestamp(retry), job.alert_id, job.endpoint, claim),
+          db.prepare(`update erp_push_delivery set status='queued',updated_at=? where alert_id=? and endpoint=?`)
+            .bind(timestamp(clock()), job.alert_id, job.endpoint),
+        ]);
+      } else {
+        await db.batch([
+          db.prepare(`update erp_push_delivery set status='failed',updated_at=? where alert_id=? and endpoint=?`)
+            .bind(timestamp(clock()), job.alert_id, job.endpoint),
+          removeJobWrite(db, job, claim),
+        ]);
+      }
       continue;
     }
     if (!Number.isInteger(result?.status) || result.status < 200 || result.status > 599) {
@@ -135,16 +154,24 @@ export async function dispatchPushJobs(db, send, { clock = Date.now, stopped = (
     if (retryable && claimed.attempts < maxAttempts) {
       const retry = nextRetry(clock(), result.retryAfter, claimed.attempts);
       if (retry < expires) {
-        await db.prepare(`update erp_push_job set claimed_at=null,next_attempt_at=?
-          where alert_id=? and endpoint=? and claimed_at=?`)
-          .bind(timestamp(retry), job.alert_id, job.endpoint, claim).run();
+        await db.batch([
+          db.prepare(`update erp_push_job set claimed_at=null,next_attempt_at=? where alert_id=? and endpoint=? and claimed_at=?`)
+            .bind(timestamp(retry), job.alert_id, job.endpoint, claim),
+          db.prepare(`update erp_push_delivery set status='queued',provider_status=?,updated_at=? where alert_id=? and endpoint=?`)
+            .bind(result.status, timestamp(clock()), job.alert_id, job.endpoint),
+        ]);
         continue;
       }
     }
     if (result.status >= 300 && result.status !== 404 && result.status !== 410) {
       reportFailure('HTTP ' + result.status);
     }
-    await removeJob(db, job, claim);
+    await db.batch([
+      db.prepare(`update erp_push_delivery set status=?,provider_status=?,updated_at=? where alert_id=? and endpoint=?`)
+        .bind(result.status >= 200 && result.status < 300 ? 'accepted' : (result.status === 404 || result.status === 410 ? 'expired' : 'failed'),
+          result.status, timestamp(clock()), job.alert_id, job.endpoint),
+      removeJobWrite(db, job, claim),
+    ]);
   }
 }
 

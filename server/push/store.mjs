@@ -89,9 +89,10 @@ export async function removePush(db, actor, current, input, at) {
 }
 
 export function pushOutboxWrite(db, { property, next, previous, actor, key, fingerprint, at, alerts }) {
-  return db.prepare(`insert into erp_push_job(alert_id,endpoint,subject,property_id,view,target,created_at,next_attempt_at)
+  const jobs = db.prepare(`insert into erp_push_job(alert_id,endpoint,subject,property_id,view,target,created_at,next_attempt_at,campaign_id,recipient_id)
     select json_extract(item.value,'$.id'), device.endpoint, device.subject, ?,
-      json_extract(item.value,'$.view'), json_extract(item.value,'$.target'), ?, ?
+      json_extract(item.value,'$.view'), json_extract(item.value,'$.target'), ?, ?,
+      json_extract(item.value,'$.campaignId'), json_extract(item.value,'$.recipientId')
     from json_each(?) item
     join erp_push_subscription device on device.subject=json_extract(item.value,'$.subject')
     join erp_login_account recipient on recipient.subject=device.subject
@@ -101,6 +102,13 @@ export function pushOutboxWrite(db, { property, next, previous, actor, key, fing
         where event.property_id=? and event.revision=? and event.actor=? and event.client_key=? and event.fingerprint=?
         and operations.version=?)
     on conflict(alert_id,endpoint) do nothing`)
-    .bind(property, at, at, JSON.stringify(alerts.map(({ id, subject, view, target }) => ({ id, subject, view, target }))),
+    .bind(property, at, at, JSON.stringify(alerts.map(({ id, subject, view, target, campaignId, recipientId }) => ({ id, subject, view, target, campaignId, recipientId }))),
       at, at, property, next, actor, key, fingerprint, previous);
+  const outcomes = db.prepare(`insert into erp_push_delivery(alert_id,endpoint,subject,property_id,campaign_id,recipient_id,status,attempts,created_at,updated_at)
+    select job.alert_id,job.endpoint,job.subject,job.property_id,job.campaign_id,job.recipient_id,'queued',0,job.created_at,job.created_at
+    from erp_push_job job join json_each(?) item on json_extract(item.value,'$.id')=job.alert_id
+      and json_extract(item.value,'$.subject')=job.subject
+    where job.property_id=? and job.created_at=? on conflict(alert_id,endpoint) do nothing`)
+    .bind(JSON.stringify(alerts.map(({ id, subject }) => ({ id, subject }))), property, at);
+  return [jobs, outcomes];
 }

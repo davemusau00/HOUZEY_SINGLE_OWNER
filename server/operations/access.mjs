@@ -4,7 +4,7 @@ import { teamRoles } from '../../shared/operations.mjs';
 
 export const emptyOperations = () => ({
   units: [], tenancies: [], census: [], grants: [], repairs: [], fieldNotes: [], enquiries: [], expenses: [],
-  threads: [], alerts: [], deliveries: [], settings: { instructions: '', instructionsSw: '' },
+  threads: [], alerts: [], deliveries: [], promises: [], settings: { instructions: '', instructionsSw: '' },
 });
 
 const configOf = row => JSON.parse(row.settings_json);

@@ -280,6 +280,95 @@ test('repairs, field notes, messages and notices persist across signed-in roles 
   } finally { db.close(); rmSync(folder, { recursive: true, force: true }); }
 });
 
+test('broadcasts snapshot a scoped audience, revalidate access, deliver privately once and report portal reads', async () => {
+  const db = openLocalDatabase();
+  try {
+    const p = await create(db);
+    const unitOne = (await addUnit(db, p, '201')).target;
+    const unitTwo = (await addUnit(db, p, '202')).target;
+    const first = (await addLease(db, p, unitOne, 'Broadcast Tenant One', 'BCAST01')).target;
+    const second = (await addLease(db, p, unitTwo, 'Broadcast Tenant Two', 'BCAST02')).target;
+    const otherProperty = await create(db, { ...propertyConfig, property: 'Other Broadcast Property', propertyCode: 'OTHER' });
+    const otherUnit = (await addUnit(db, otherProperty, '999')).target;
+    const elsewhere = (await addLease(db, otherProperty, otherUnit, 'Outside Tenant', 'OUTSIDE')).target;
+    await grant(db, p, manager, 'manager');
+    await grant(db, p, firstTenant, 'tenant', first);
+    await grant(db, p, delegated, 'tenant', first);
+    await grant(db, p, secondTenant, 'tenant', second);
+    await grant(db, otherProperty, outsider, 'tenant', elsewhere);
+
+    const audience = { mode: 'all', due: 'all', block: '', floor: '', unit: '', tenancyIds: [] };
+    const draft = await ops(db, p, 'campaign-draft', { template: 'announcement', locale: 'tenant', audience }, { subject: manager });
+    await ops(db, p, 'campaign-preview', { id: draft.target }, { subject: manager });
+    const preview = await call(db, opPath(p) + '/campaigns/' + draft.target, { subject: manager });
+    assert.equal(preview.campaign.intended, 2);
+    assert.equal(preview.campaign.eligible, 2);
+    assert.deepEqual(preview.recipients.map(row => row.status), ['eligible', 'eligible']);
+
+    await ops(db, p, 'campaign-confirm', { id: draft.target }, { subject: manager });
+    const delivered = await call(db, opPath(p) + '/campaigns/' + draft.target, { subject: manager });
+    assert.equal(delivered.campaign.status, 'delivered');
+    assert.equal(delivered.campaign.delivered, 2);
+    assert.equal(delivered.campaign.unread, 2);
+    const audit = (await db.prepare(`select actor,action,summary,target from erp_operations_event where property_id=? and action='campaign-confirm' and target=?`)
+      .bind(p.id, draft.target).all()).results[0];
+    assert.equal(audit.actor, manager);
+    assert.match(audit.summary, /2 tenancies/);
+    assert.equal((await view(db, p, firstTenant)).deliveries.filter(row => row.campaignId === undefined).length, 1);
+    assert.equal((await view(db, p, delegated)).deliveries.length, 1);
+    const tenantJson = JSON.stringify(await view(db, p, firstTenant));
+    assert.equal(tenantJson.includes('Broadcast Tenant Two'), false);
+    const firstAlert = (await view(db, p, firstTenant)).alerts.find(row => row.title === 'Property announcement');
+    await ops(db, p, 'alert-read', { id: firstAlert.id }, { subject: firstTenant });
+    assert.equal((await call(db, opPath(p) + '/campaigns/' + draft.target, { subject: manager })).campaign.unread, 2);
+    const sharedAlert = (await view(db, p, delegated)).alerts.find(row => row.title === 'Property announcement');
+    await ops(db, p, 'alert-read', { id: sharedAlert.id }, { subject: delegated });
+    const read = await call(db, opPath(p) + '/campaigns/' + draft.target, { subject: manager });
+    assert.equal(read.campaign.read, 1);
+    assert.equal(read.campaign.unread, 1);
+    await ops(db, p, 'campaign-confirm', { id: draft.target }, { subject: manager, status: 409 });
+    await call(db, opPath(otherProperty) + '/campaigns/' + draft.target, { subject: outsider, status: 404 });
+    await call(db, opPath(p) + '/campaigns', { subject: firstTenant, status: 404 });
+
+    const financialDraft = await ops(db, p, 'campaign-draft', { template: 'overdue_balance', locale: 'tenant', audience }, { subject: manager });
+    await ops(db, p, 'campaign-preview', { id: financialDraft.target }, { subject: manager });
+    const financialPreview = await call(db, opPath(p) + '/campaigns/' + financialDraft.target, { subject: manager });
+    assert.equal(financialPreview.campaign.eligible, 0);
+    assert.equal(financialPreview.campaign.excluded, 2);
+    assert.match(financialPreview.recipients[0].reason, /balance/);
+    await ops(db, p, 'campaign-confirm', { id: financialDraft.target }, { subject: manager, status: 409 });
+
+    await ops(db, p, 'campaign-draft', { template: 'custom', locale: 'en', title: 'Hello {{tenant_phone}}', body: 'Hello', audience },
+      { subject: manager, status: 422 });
+    await ops(db, p, 'campaign-draft', { template: 'announcement', locale: 'en', audience: { ...audience, mode: 'selected', tenancyIds: [elsewhere] } },
+      { subject: manager, status: 404 });
+
+    const raceDraft = await ops(db, p, 'campaign-draft', { template: 'announcement', locale: 'en', audience }, { subject: manager });
+    await ops(db, p, 'campaign-preview', { id: raceDraft.target }, { subject: manager });
+    const raceVersion = (await view(db, p, manager)).version;
+    const racePath = opPath(p) + '/campaign-confirm';
+    const race = await Promise.allSettled(['campaign-race-attempt-01', 'campaign-race-attempt-02'].map(key => call(db, racePath, {
+      subject: manager, key, body: { version: raceVersion, input: { id: raceDraft.target } },
+    })));
+    assert.equal(race.filter(result => result.status === 'fulfilled').length, 1);
+    assert.equal(race.filter(result => result.status === 'rejected').length, 1);
+    assert.equal((await call(db, opPath(p) + '/campaigns/' + raceDraft.target, { subject: manager })).campaign.delivered, 2);
+
+    const staleDraft = await ops(db, p, 'campaign-draft', { template: 'announcement', locale: 'en', audience }, { subject: manager });
+    await ops(db, p, 'campaign-preview', { id: staleDraft.target }, { subject: manager });
+    const grants = (await view(db, p)).grants;
+    for (const recipient of [firstTenant, delegated, secondTenant]) {
+      const grantRow = grants.find(row => row.subject === recipient && row.role === 'tenant' && !row.revoked);
+      if (grantRow) await ops(db, p, 'grant-revoke', { id: grantRow.id });
+    }
+    const refreshed = await ops(db, p, 'campaign-confirm', { id: staleDraft.target }, { subject: manager });
+    assert.match(refreshed.summary, /changed/);
+    const refreshedDetail = await call(db, opPath(p) + '/campaigns/' + staleDraft.target, { subject: manager });
+    assert.equal(refreshedDetail.campaign.eligible, 0);
+    assert.equal(refreshedDetail.campaign.delivered, 0);
+  } finally { db.close(); }
+});
+
 test('portals and document reports project approved records with isolated tenancy and property scope', async () => {
   const db = openLocalDatabase();
   try {
@@ -933,6 +1022,59 @@ test('bill disputes suppress the disputed portion of reminders and adjustments p
     const closed = await closeBook(db, book);
     const july = await bookAction(db, closed, 'start-next-month', { confirm: true });
     assert.equal(july.opening.arrears[0].rent, 650_000);
+  } finally { db.close(); }
+});
+
+test('collection promises are scoped, audited, revisable and never change the issued balance', async () => {
+  const db = openLocalDatabase();
+  try {
+    const p = await create(db);
+    const unit = (await addUnit(db, p, 'PROMISE-1')).target;
+    const tenancy = (await ops(db, p, 'lease-create', { ...leaseBody(unit, 'Promise Tenant', 'PROMISE1'), dueDay: 1 })).target;
+    await grant(db, p, firstTenant, 'tenant', tenancy);
+    await grant(db, p, caretaker, 'caretaker', null, [unit]);
+    await grant(db, p, delegated, 'caretaker', null, []);
+    const issued = await issue(db, p, await openBook(db, p, todayInKenya().slice(0, 7)));
+    const before = await view(db, p);
+    const bill = before.arrears.bills.find(row => row.tenancy === tenancy);
+    assert.ok(bill);
+    const addDate = amount => new Date(Date.parse(todayInKenya() + 'T00:00:00Z') + amount * 86_400_000).toISOString().slice(0, 10);
+    const amount = bill.amount - bill.disputed;
+    const campaignDraft = await ops(db, p, 'campaign-draft', { template: 'overdue_balance', locale: 'tenant',
+      audience: { mode: 'all', due: 'all', block: '', floor: '', unit: '', tenancyIds: [] } });
+    await ops(db, p, 'campaign-preview', { id: campaignDraft.target });
+    const campaignPreview = await call(db, opPath(p) + '/campaigns/' + campaignDraft.target);
+    assert.equal(campaignPreview.campaign.eligible, 1);
+    assert.ok(campaignPreview.recipients[0].body.includes(bill.id));
+    assert.match(campaignPreview.recipients[0].body, /Ksh/);
+    const promise = await ops(db, p, 'promise-create', { tenancy, bill: bill.id, amount,
+      promisedDate: addDate(6), followUpDue: addDate(3), assignedTo: caretaker, note: 'Private finance note' });
+    const afterCreate = await view(db, p);
+    assert.equal(afterCreate.arrears.bills.find(row => row.id === bill.id).amount, bill.amount);
+    assert.equal(afterCreate.arrears.promises[0].status, 'open');
+    assert.equal((await view(db, p, firstTenant)).arrears.promises[0].amount, amount);
+    assert.equal(JSON.stringify((await view(db, p, firstTenant)).arrears.promises[0]).includes('Private finance note'), false);
+    assert.equal((await view(db, p, caretaker)).followUps[0].amount, undefined);
+    await ops(db, p, 'promise-contact', { id: promise.target, kind: 'visit', note: 'Tenant requested a receipt copy.', followUpDue: addDate(4) }, { subject: caretaker });
+    await ops(db, p, 'promise-contact', { id: promise.target, kind: 'visit', note: 'Unauthorized visit.' }, { subject: delegated, status: 403 });
+    await ops(db, p, 'promise-revise', { id: promise.target, amount, promisedDate: addDate(8), followUpDue: addDate(5),
+      assignedTo: caretaker, note: 'Tenant changed the agreed date.' });
+    const revised = (await view(db, p)).arrears.promises[0];
+    assert.equal(revised.promisedDate, addDate(8));
+    assert.equal(revised.history.length, 3);
+    assert.equal(revised.contacts[0].note, 'Tenant requested a receipt copy.');
+    await ops(db, p, 'promise-cancel', { id: promise.target, note: 'Tenant paid outside the recorded channel; review separately.' });
+    assert.equal((await view(db, p)).arrears.promises[0].status, 'cancelled');
+    await ops(db, p, 'promise-cancel', { id: promise.target, note: 'Second cancellation.' }, { status: 409 });
+    await ops(db, p, 'promise-create', { tenancy, bill: bill.id, amount, promisedDate: addDate(6), followUpDue: addDate(3), assignedTo: caretaker },
+      { subject: caretaker, status: 403 });
+    const verifiedPromise = await ops(db, p, 'promise-create', { tenancy, bill: bill.id, amount, promisedDate: addDate(6), followUpDue: addDate(3), assignedTo: caretaker });
+    const paybill = await statement(db, issued, 'paybill', [], 0, 0);
+    const bank = await statement(db, paybill, 'bank', [[ 'acacia-bank', addDate(1), 'PROMISE-PAY', 'PROMISE1', 'credit', 'KES', amount, '' ]], 0, amount);
+    await closeBook(db, bank);
+    await ops(db, p, 'promise-fulfill', { id: verifiedPromise.target });
+    assert.equal((await view(db, p)).arrears.promises.find(row => row.id === verifiedPromise.target).status, 'fulfilled');
+    assert.ok(issued.id);
   } finally { db.close(); }
 });
 

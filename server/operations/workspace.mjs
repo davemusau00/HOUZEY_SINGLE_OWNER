@@ -27,7 +27,7 @@ const messageView = (thread, subject) => ({
   id: thread.id, title: thread.title, updated: thread.updated, unread: thread.read[subject] !== thread.messages.at(-1).id,
   messages: thread.messages.map(message => ({ id: message.id, by: message.by, body: message.body, at: message.at, mine: subject === message.subject })),
 });
-const alertsFor = ({ data, member }) => data.alerts.filter(row => row.subject === member.subject).map(({ subject, ...row }) => row);
+const alertsFor = ({ data, member }) => data.alerts.filter(row => row.subject === member.subject).map(({ subject, campaignId, recipientId, ...row }) => row);
 
 export async function operationView(db, id, subject, { showIntegrations = false, membership = null } = {}) {
   const ctx = await propertyContext(db, id, subject, false, membership);
@@ -66,7 +66,7 @@ export async function operationView(db, id, subject, { showIntegrations = false,
     expenses: staffMoney || role === 'manager' ? data.expenses.map(({ maker, ...row }) => ({ ...row, mine: maker === subject })) : [],
     expenseRequests: expenseRequests(ctx).map(({ maker, ...row }) => row),
     deliveries: walkRoles.includes(role) ? data.deliveries : role === 'tenant'
-      ? data.deliveries.filter(notice => notice.tenancy === scope && notice.status === 'delivered') : [],
+      ? data.deliveries.filter(notice => notice.tenancy === scope && notice.status === 'delivered').map(({ campaignId, ...notice }) => notice) : [],
     settings: internal || role === 'tenant' && !collection.configured ? data.settings : {},
     collection, billing: billingView(ctx),
     threads: data.threads.filter(row => canReadThread(ctx, row)).map(row => messageView(row, subject)).sort((a, b) => b.updated.localeCompare(a.updated)),
@@ -77,6 +77,16 @@ export async function operationView(db, id, subject, { showIntegrations = false,
   if (checklists) view.checklists = checklists;
   if (readings) view.readings = readings;
   if (arrears) view.arrears = arrears;
+  if (role === 'caretaker') {
+    const unitsById = new Map(data.units.map(unit => [unit.id, unit]));
+    const leasesById = new Map(data.tenancies.map(lease => [lease.id, lease]));
+    view.followUps = (data.promises ?? []).filter(row => row.assignedTo === subject && ['open', 'missed'].includes(row.status))
+      .map(({ id: promiseId, tenancy, bill, promisedDate, followUpDue, status, contacts }) => {
+        const lease = leasesById.get(tenancy), unit = unitsById.get(lease?.unit);
+        return { id: promiseId, bill, tenant: lease?.name ?? 'Tenant', unit: unitName(unit ?? {}), promisedDate, followUpDue, status,
+          visits: (contacts ?? []).filter(contact => contact.actor === subject).map(({ id, kind, note, at, by }) => ({ id, kind, note, at, by })) };
+      });
+  }
   view.files = files;
   if (role === 'operator') view.grants = data.grants.map(({ invitation, ...row }) => ({ ...row, inviteExpiresAt: invitation?.expiresAt }));
   if (showIntegrations && ctx.owner.subject === subject) view.integrations = integrationView(ctx);
@@ -117,7 +127,7 @@ async function ensureState(db, ctx) {
   }
 }
 
-const pushMessageActions = new Set(['thread-create', 'thread-reply', 'notice-send']);
+const pushMessageActions = new Set(['thread-create', 'thread-reply', 'notice-send', 'campaign-confirm']);
 
 export async function updateOperations(db, id, subject, action, body, key, { actor, pushEnabled = false } = {}) {
   const changesIntegration = action === kcbOnboardingAction;
@@ -157,9 +167,9 @@ export async function updateOperations(db, id, subject, action, body, key, { act
         ...(bookVersion ? [id, bookVersion.period, bookVersion.id + ':' + bookVersion.revision] : []),
         ...(changesIntegration ? actorValues(actor) : [])),
     ...writes,
-    ...(newMessages.length ? [pushOutboxWrite(db, {
+    ...(newMessages.length ? pushOutboxWrite(db, {
       property: id, next, previous: version, actor: subject, key, fingerprint, at, alerts: newMessages,
-    })] : []),
+    }) : []),
     db.prepare('update erp_operations set version=?, data_json=? where property_id=? and version=? and exists (select 1 from erp_operations_event where property_id=? and revision=? and actor=? and client_key=?)')
       .bind(next, json, id, version, id, next, subject, key),
   ];
@@ -191,6 +201,8 @@ export function operationTasks(ctx) {
     tasks.push(...data.repairs.filter(row => visibleRepair(ctx, row) && row.status !== 'closed').map(row =>
       task(row, role === 'caretaker' ? 'portal' : 'repairs', 'Repairs', row.title, row.assignee === subject || !row.assignee && (row.reporter === subject || ['operator', 'manager'].includes(role)), row.priority)));
   }
+  if (role === 'caretaker') tasks.push(...(data.promises ?? []).filter(row => row.assignedTo === subject && ['open', 'missed'].includes(row.status) &&
+    row.followUpDue <= todayInKenya()).map(row => task(row, 'portal', 'Collections', 'Follow up payment promise', true, row.status === 'missed' ? 'Promise missed' : 'Contact due')));
   if (moneyRoles.includes(role)) {
     tasks.push(...(data.disputes ?? []).filter(row => row.status === 'open').map(row =>
       task(row, 'payments', 'Bill disputes', 'Review bill dispute', true, row.bill)));
@@ -240,9 +252,10 @@ export async function workspace(db, subject) {
     const repair = ctx.data.repairs.find(row => row.id === alert.target);
     const dispute = ctx.data.disputes?.find(row => row.id === alert.target);
     const enquiry = (ctx.data.enquiries ?? []).find(row => row.id === alert.target);
+    const promise = (ctx.data.promises ?? []).find(row => row.id === alert.target);
     const thread = ctx.data.threads.find(row => row.id === alert.target);
     const grant = ctx.data.grants.find(row => row.id === alert.target && row.subject === subject && row.active);
-    const tenancy = delivery?.tenancy ?? repair?.tenancy ?? dispute?.tenancy ?? enquiry?.tenancy;
+    const tenancy = delivery?.tenancy ?? repair?.tenancy ?? dispute?.tenancy ?? enquiry?.tenancy ?? promise?.tenancy;
     const tenantMembership = alert.view === 'portal' && tenancy
       ? memberships.find(row => row.role === 'tenant' && row.scope === tenancy) : null;
     const targetMembership = grant ? memberships.find(row => row.id === grant.id) : null;
@@ -255,7 +268,7 @@ export async function workspace(db, subject) {
                 : alert.view === 'portal' ? ['tenant', 'owner', 'delegate', 'caretaker'] : staffRoles;
     const selected = tenantMembership ?? targetMembership ?? memberships.find(row => rolesForView.includes(row.role)) ??
       (memberships.length === 1 ? memberships[0] : null);
-    const category = alert.view === 'payments' || dispute || enquiry ? 'payments'
+    const category = alert.view === 'payments' || dispute || enquiry || promise ? 'payments'
       : delivery ? 'notices' : repair || thread ? 'support'
         : grant || alert.view === 'settings' ? 'access' : 'operations';
     return { ...alert, category, propertyId: ctx.id, version: ctx.version, property: ctx.config.property,

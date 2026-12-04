@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ReceiptActions } from '../documents.jsx';
 import { Button, Icon, Modal, TabBar } from '../../components.jsx';
 import { roles, walkRoles } from '../../../shared/operations.mjs';
 import { dayLabel, kes } from '../../lib/format.mjs';
 import { Amount, CommandForm, Field, leaseOptions, Note, Panel, Reveal, Select, Status, Timeline, unitOptions } from './forms.jsx';
+import { request } from '../../lib/api.mjs';
 
 export function Inbox({ model, send, busy, target, select, t = value => value }) {
   const [open, setOpen] = useState(false);
@@ -82,13 +83,153 @@ function Notices({ model, send, busy, target }) {
 export function Messages({ model, send, busy, target, go }) {
   const [tab, setTab] = useState(target && model.deliveries.some(notice => notice.id === target) ? 'Tenant notices' : 'Team inbox');
   const canDeliver = walkRoles.includes(model.role);
+  const canBroadcast = ['operator', 'manager'].includes(model.role);
+  const tabs = ['Team inbox', ...(canDeliver ? ['Tenant notices'] : []), ...(canBroadcast ? ['Broadcasts'] : [])];
   return <div className="stack">
-    {canDeliver && <TabBar items={['Team inbox', 'Tenant notices']} active={tab} onChange={setTab} label="Messages" />}
-    {tab === 'Tenant notices' && canDeliver ? <Notices model={model} send={send} busy={busy} target={target} /> :
+    {tabs.length > 1 && <TabBar items={tabs} active={tab} onChange={setTab} label="Messages" />}
+    {tab === 'Broadcasts' && canBroadcast ? <Broadcasts model={model} send={send} busy={busy} /> :
+      tab === 'Tenant notices' && canDeliver ? <Notices model={model} send={send} busy={busy} target={target} /> :
       <Inbox model={model} send={send} busy={busy} target={target} select={(id, unread) => {
         go({ view: 'messages', scope: model.id, target: id });
         if (unread) void send('thread-read', { id });
       }} />}
+  </div>;
+}
+
+const templateLabels = [
+  ['announcement', 'General announcement'], ['rent_reminder', 'Rent reminder'], ['payment_deadline', 'Upcoming payment deadline'],
+  ['overdue_balance', 'Overdue balance'], ['inspection_notice', 'Inspection notice'], ['water_interruption', 'Water interruption'],
+  ['maintenance_notice', 'Maintenance notice'], ['lease_renewal', 'Lease renewal'], ['custom', 'Custom message'],
+];
+
+function BroadcastDraft({ model, send, busy, created }) {
+  const [template, setTemplate] = useState('announcement');
+  const [locale, setLocale] = useState('tenant');
+  const [mode, setMode] = useState('all');
+  const units = model.units ?? [];
+  const blocks = [...new Set(units.map(unit => unit.block).filter(Boolean))].map(value => [value, value]);
+  const floors = [...new Set(units.map(unit => unit.floor).filter(Boolean))].map(value => [value, value]);
+  return <Reveal label="New broadcast" id="new-broadcast">
+    <CommandForm label="Save broadcast draft" busy={busy} reset={false} read={(input, form) => ({
+      template, locale, title: input.title, body: input.body,
+      audience: { mode, due: input.due ?? 'all', block: input.block ?? '', floor: input.floor ?? '', unit: input.unit ?? '',
+        tenancyIds: form.getAll('tenancies') },
+    })} run={async input => {
+      const result = await send('campaign-draft', input);
+      if (result) created(result.target);
+      return result;
+    }}>
+      <div className="pilot-form-grid">
+        <Select label="Message template" value={template} placeholder={null} onChange={event => setTemplate(event.target.value)} items={templateLabels} />
+        <Select label="Language" value={locale} placeholder={null} onChange={event => setLocale(event.target.value)}
+          items={template === 'custom' ? [['en', 'English'], ['sw', 'Kiswahili']] : [['tenant', 'Each tenant’s language'], ['en', 'English'], ['sw', 'Kiswahili']]} />
+        <Select label="Select recipients" value={mode} placeholder={null} onChange={event => setMode(event.target.value)}
+          items={[[ 'all', 'All matching tenants'], ['selected', 'Selected tenancies']]} />
+        <Select name="due" label="Audience filter" placeholder={null} items={[[ 'all', 'All active tenancies'], ['due_soon', 'Due in the next 7 days'],
+          ['due_today', 'Due today'], ['overdue', 'Overdue'], ['lease_expiry', 'Lease ending within 60 days'], ['maintenance', 'Open maintenance follow-up']]} />
+        <Select name="block" label="Building or block" required={false} items={blocks} />
+        <Select name="floor" label="Floor" required={false} items={floors} />
+        <Select name="unit" label="Unit" required={false} items={unitOptions(units)} />
+      </div>
+      {mode === 'selected' && <Select name="tenancies" label="Selected tenancies (use Ctrl or Shift to select more than one)" multiple size={5}
+        required={false} placeholder={null} items={leaseOptions(model.tenancies)} />}
+      {template === 'custom' && <>
+        <Field name="title" label="Subject; supported fields: {{tenant_name}}, {{property}}, {{unit}}, {{bill_reference}}, {{eligible_balance}}, {{due_date}}" maxLength={120} />
+        <Note name="body" label="Message; the same supported fields may be used" maxLength={1000} />
+      </>}
+      <p className="muted">Portal delivery and subscribed device push are available. SMS is unavailable: no provider is configured, no SMS is sent and no charges are incurred. Scheduled sending is disabled. Limit each campaign to 40 tenancies.</p>
+    </CommandForm>
+  </Reveal>;
+}
+
+function Broadcasts({ model, send, busy }) {
+  const [campaigns, setCampaigns] = useState([]);
+  const [selected, setSelected] = useState('');
+  const [detail, setDetail] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [cursor, setCursor] = useState('');
+  const [campaignCursor, setCampaignCursor] = useState('');
+  const context = model.membership ? '?membership=' + encodeURIComponent(model.membership) : '';
+  const campaignPath = '/properties/' + model.id + '/operations/campaigns';
+
+  useEffect(() => {
+    let current = true;
+    setLoading(true);
+    setError('');
+    Promise.all([request(campaignPath + context), selected ? request(campaignPath + '/' + selected + context) : Promise.resolve(null)])
+      .then(([list, item]) => {
+        if (!current) return;
+        setCampaigns(list.campaigns ?? []);
+        setCampaignCursor(list.nextCursor ?? '');
+        setDetail(item);
+        setCursor('');
+      }).catch(failure => { if (current) setError(failure.message); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [campaignPath, context, model.version, selected]);
+
+  const loadMore = async () => {
+    if (!detail?.nextCursor || !selected) return;
+    try {
+      const next = await request(campaignPath + '/' + selected + context + (context ? '&' : '?') + 'cursor=' + encodeURIComponent(detail.nextCursor));
+      setDetail(prior => ({ ...next, recipients: [...(prior?.recipients ?? []), ...(next.recipients ?? [])] }));
+      setCursor(next.nextCursor ?? '');
+    } catch (failure) { setError(failure.message); }
+  };
+  const loadMoreCampaigns = async () => {
+    if (!campaignCursor) return;
+    try {
+      const next = await request(campaignPath + context + (context ? '&' : '?') + 'cursor=' + encodeURIComponent(campaignCursor));
+      setCampaigns(prior => [...prior, ...(next.campaigns ?? [])]);
+      setCampaignCursor(next.nextCursor ?? '');
+    } catch (failure) { setError(failure.message); }
+  };
+  const doAction = async (action, confirm = false) => {
+    if (confirm && !window.confirm('Confirm portal delivery to ' + (detail?.campaign?.eligible ?? 0) + ' eligible tenancies?')) return;
+    try {
+      const result = await send(action, { id: selected });
+      if (result) setError('');
+    } catch (failure) { setError(failure.message); }
+  };
+  const create = id => { setSelected(id); setError(''); };
+
+  return <div className="stack">
+    <Panel title="Tenant broadcasts" subtitle="Create private portal notices for an authorised audience. Each tenancy receives its own notice.">
+      <BroadcastDraft model={model} send={send} busy={busy} created={create} />
+      {loading && <p className="muted" role="status">Loading broadcast history…</p>}
+      {error && <p className="pilot-error" role="alert">{error}</p>}
+      {campaigns.length > 0 && <div className="pilot-help-list">{campaigns.map(item => <button type="button" className="pilot-help-option" key={item.id}
+        aria-pressed={selected === item.id} onClick={() => setSelected(item.id)}>
+        <span><strong>{item.title}</strong><small>{dayLabel(item.createdAt)} · {item.intended} intended · {item.delivered} delivered · {item.excluded} excluded · {item.status}</small></span>
+        <Icon name="chevronRight" size={15} />
+      </button>)}</div>}
+      {!loading && !campaigns.length && <p className="muted">No broadcasts have been created.</p>}
+      {campaignCursor && <Button icon="down" disabled={busy || loading} onClick={() => void loadMoreCampaigns()}>Load older broadcasts</Button>}
+    </Panel>
+    {detail?.campaign && <Panel title={detail.campaign.template === 'custom' ? 'Custom broadcast' : detail.campaign.template.replaceAll('_', ' ')}
+      subtitle={'Status: ' + detail.campaign.status + ' · ' + detail.campaign.intended + ' intended · ' + detail.campaign.eligible + ' eligible · ' + detail.campaign.excluded + ' excluded'}>
+      <div className="pilot-metrics">
+        {[[ 'Portal delivered', detail.campaign.delivered ], [ 'Read', detail.campaign.read ], [ 'Unread', detail.campaign.unread ],
+          [ 'Push queued', detail.campaign.pushQueued ], [ 'Push provider accepted', detail.campaign.pushAccepted ], [ 'Push failed or expired', detail.campaign.pushFailed ]]
+          .map(([label, value]) => <div className="pilot-metric" key={label}><span>{label}</span><strong>{value}</strong></div>)}
+      </div>
+      <p className="muted">Push provider acceptance confirms only that the provider accepted a device request. It does not prove display or reading. SMS: unavailable. Scheduled delivery: disabled.</p>
+      {detail.campaign.status === 'draft' && <Button icon="search" disabled={busy} onClick={() => doAction('campaign-preview')}>Preview audience</Button>}
+      {detail.campaign.status === 'preview' && <div className="inline">
+        <Button tone="primary" icon="send" disabled={busy || detail.campaign.eligible === 0} onClick={() => doAction('campaign-confirm', true)}>Confirm portal delivery</Button>
+        <Button icon="close" disabled={busy} onClick={() => doAction('campaign-cancel')}>Cancel draft</Button>
+      </div>}
+      {detail.recipients?.length > 0 && <div className="pilot-table-wrap" role="region" aria-label="Broadcast recipient preview and delivery history" tabIndex={0}>
+        <table className="pilot-table"><thead><tr><th>Tenant</th><th>Unit</th><th>Status</th><th>Reason or read state</th><th>Preview</th></tr></thead>
+          <tbody>{detail.recipients.map(row => <tr key={row.tenancy}><th scope="row">{row.tenant}</th><td>{row.unit}</td>
+            <td>{row.status}</td><td>{row.reason ?? (row.status === 'delivered' ? row.read ? 'Read in portal' : 'Delivered in portal; unread' : '')}</td>
+            <td>{row.title && <details><summary>View rendered message</summary><strong>{row.title}</strong><p>{row.body}</p></details>}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+      {detail.nextCursor && <Button icon="down" disabled={busy} onClick={() => void loadMore()}>Load more recipient records</Button>}
+    </Panel>}
   </div>;
 }
 
@@ -247,6 +388,12 @@ export function Notifications({ items, close, open, pushSettings, markAll }) {
   const unread = items.filter(item => !item.read).length;
   const visible = items.filter(item => (!unreadOnly || !item.read) && (category === 'all' || item.category === category));
   const labels = Object.fromEntries(categories);
+  const groups = new Map();
+  for (const item of visible) {
+    const date = item.at?.slice(0, 10) ?? 'unknown';
+    if (!groups.has(date)) groups.set(date, []);
+    groups.get(date).push(item);
+  }
   return <Modal title="Notifications" icon="bell" drawer onClose={close}>
     {pushSettings && <div className="inline"><Button icon="settings" onClick={pushSettings}>Push notification settings</Button></div>}
     {items.length > 0 && <div className="ops-notification-tools">
@@ -257,10 +404,13 @@ export function Notifications({ items, close, open, pushSettings, markAll }) {
       </select></label>
       <Button icon="check" disabled={!unread} onClick={() => markAll?.()}>{unread ? 'Mark all as read' : 'All notifications read'}</Button>
     </div>}
-    {visible.length ? <div className="pilot-help-list">{visible.map(item => <button type="button" className="pilot-help-option" onClick={() => open(item)} key={item.id}>
-      <Icon name={item.read ? 'check' : 'bell'} size={17} /><span><strong>{item.title}</strong><small>{labels[item.category] ?? 'Operations'} · {item.property} · {dayLabel(item.at)} · {item.read ? 'Read' : 'Unread'}</small></span>
-      {!item.read && <span className="ops-unread" aria-label="Unread" />}
-      <Icon name="chevronRight" size={15} />
-    </button>)}</div> : <p className="muted" role="status">{items.length ? 'No notifications match these filters.' : 'You’re caught up.'}</p>}
+    {visible.length ? [...groups].map(([date, rows]) => <section className="stack-tight" key={date} aria-label={dayLabel(date)}>
+      <h3>{date === 'unknown' ? 'Earlier' : dayLabel(date)}</h3>
+      <div className="pilot-help-list">{rows.map(item => <button type="button" className="pilot-help-option" onClick={() => open(item)} key={item.id}>
+        <Icon name={item.read ? 'check' : 'bell'} size={17} /><span><strong>{item.title}</strong><small>{labels[item.category] ?? 'Operations'} · {item.property} · {dayLabel(item.at)} · {item.read ? 'Read' : 'Unread'}</small></span>
+        {!item.read && <span className="ops-unread" aria-label="Unread" />}
+        <Icon name="chevronRight" size={15} />
+      </button>)}</div>
+    </section>) : <p className="muted" role="status">{items.length ? 'No notifications match these filters.' : 'You’re caught up.'}</p>}
   </Modal>;
 }

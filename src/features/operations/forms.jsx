@@ -77,6 +77,7 @@ export const leaseOptions = leases => leases.map(lease => [lease.id, lease.name 
 export const statusName = {
   new: 'Reported', assigned: 'Assigned', in_progress: 'In progress', done: 'Work done', closed: 'Closed', review: 'Awaiting approval',
   approved: 'Approved', returned: 'Returned', draft: 'Draft', delivered: 'Delivered', failed: 'Failed', verified: 'Verified', unconfirmed: 'Unconfirmed',
+  open: 'Open', missed: 'Missed promise', fulfilled: 'Fulfilled from approved receipts', cancelled: 'Cancelled',
 };
 
 export function Status({ state, label }) {

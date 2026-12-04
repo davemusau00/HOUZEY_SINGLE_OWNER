@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrearsDesk, DisputeForm } from './arrears.jsx';
+import { ArrearsDesk, DisputeForm, FollowupVisits } from './arrears.jsx';
 import { Button, Icon, Modal, Tag } from '../../components.jsx';
 import { covers, roles, todayInKenya, unitName } from '../../../shared/operations.mjs';
 import { dayLabel, kes, periodLabel } from '../../lib/format.mjs';
@@ -360,11 +360,11 @@ export function Portal({ model, busy, send, target, tab: selected, go, print, he
   });
   const t = value => locale === 'sw' ? swahili[value] ?? value : value;
   const tabs = role === 'tenant' ? [...tenantSections.map(([id]) => id), 'Notices']
-    : role === 'caretaker' ? ['Today', 'Units', 'Repairs', 'Expenses', 'Messages'] : ['Overview', 'Statements', 'Activity'];
+    : role === 'caretaker' ? ['Today', 'Units', 'Repairs', 'Follow-ups', 'Expenses', 'Messages'] : ['Overview', 'Statements', 'Activity'];
   const targetTab = target && (role === 'tenant' ? model.deliveries.some(row => row.id === target) ? 'Notices'
     : model.finance?.receipts.some(row => row.id === target) ? 'History' : 'Help'
     : role === 'caretaker' && (model.threads.some(row => row.id === target) ? 'Messages' : model.expenseRequests.some(row => row.id === target) ? 'Expenses'
-      : model.repairs.some(row => row.id === target) ? 'Repairs' : 'Today'));
+      : (model.followUps ?? []).some(row => row.id === target) ? 'Follow-ups' : model.repairs.some(row => row.id === target) ? 'Repairs' : 'Today'));
   const tab = targetTab || (tabs.includes(selected) ? selected : tabs[0]);
   const change = (tab, target) => go({ view: 'portal', scope: model.id, membership: model.membership, tab, target }, { keepStatus: true });
   const changeTenantTab = next => {
@@ -400,9 +400,11 @@ function Caretaker({ model, tab, busy, send, target, t, change, go }) {
   const dueChecks = (model.checklists?.runs ?? []).filter(row => row.due <= todayInKenya() &&
     ['scheduled', 'overdue', 'in_progress', 'returned'].includes(row.status));
   const readingFollowups = (model.readings ?? []).filter(row => ['review', 'returned'].includes(row.status));
+  const collectionFollowups = model.followUps ?? [];
   const pendingExpenses = (model.expenseRequests ?? []).filter(row => ['review', 'incurred', 'returned'].includes(row.status));
   const unreadThreads = model.threads.filter(row => row.unread);
   if (tab === 'Expenses') return <div className="stack"><SpendingRequests model={model} target={target} send={send} busy={busy} drafts={drafts} />{tray}</div>;
+  if (tab === 'Follow-ups') return <FollowupVisits items={collectionFollowups} send={send} busy={busy} />;
   if (tab === 'Messages') return <Inbox model={model} target={target} send={send} busy={busy} t={t}
     select={(id, unread) => { change('Messages', id); if (unread) void send('thread-read', { id }); }} />;
   if (tab === 'Units') return <Panel title={t('Units in your work list')}>
@@ -415,6 +417,7 @@ function Caretaker({ model, tab, busy, send, target, t, change, go }) {
         <button type="button" onClick={() => change('Repairs')}><strong>{openRepairs.length}</strong><span>{t('Assigned repairs')}</span><small>{t('Open work')}</small></button>
         <button type="button" onClick={() => go({ view: 'checklists', scope: model.id })}><strong>{dueChecks.length}</strong><span>{t('Checklists due')}</span><small>{t('Due or returned')}</small></button>
         <button type="button" onClick={() => go({ view: 'readings', scope: model.id })}><strong>{readingFollowups.length}</strong><span>{t('Meter readings')}</span><small>{t('Awaiting review or correction')}</small></button>
+        <button type="button" onClick={() => change('Follow-ups')}><strong>{collectionFollowups.length}</strong><span>{t('Collection follow-ups')}</span><small>{t('Assigned promises')}</small></button>
         <button type="button" onClick={() => change('Expenses')}><strong>{pendingExpenses.length}</strong><span>{t('Spending requests')}</span><small>{t('Review or invoice follow-up')}</small></button>
         <button type="button" onClick={() => change('Messages')}><strong>{unreadThreads.length}</strong><span>{t('Unread messages')}</span><small>{t('Team inbox')}</small></button>
         <div><strong>{drafts.rows.length}</strong><span>{t('Local drafts')}</span><small>{drafts.online ? t('Submit when ready') : t('Waiting for a connection')}</small></div>

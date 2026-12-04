@@ -282,3 +282,23 @@ test('caretaker home prioritizes scoped field tasks, review status and local dra
   await expect(page.getByText(/KSh\s/)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });
+
+test('broadcast composer previews a bounded audience before explicit private portal delivery', async ({ page }) => {
+  await signIn(page, 'manager');
+  await page.goto('/?view=messages');
+  await page.getByRole('button', { name: 'Broadcasts', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tenant broadcasts' })).toBeVisible();
+  await page.getByText('New broadcast', { exact: true }).click();
+  await expect(page.getByText(/SMS is unavailable: no provider is configured, no SMS is sent and no charges are incurred/)).toBeVisible();
+  await page.getByRole('button', { name: 'Save broadcast draft' }).click();
+  await page.getByRole('button', { name: 'Preview audience' }).click();
+  const preview = page.locator('section.card').filter({ hasText: /Status: preview/ });
+  await expect(preview).toContainText(/eligible/);
+  await expect(preview.getByRole('button', { name: 'Confirm portal delivery' })).toBeVisible();
+  let confirmation;
+  page.once('dialog', dialog => { confirmation = dialog.message(); void dialog.accept(); });
+  await preview.getByRole('button', { name: 'Confirm portal delivery' }).click();
+  expect(confirmation).toContain('Confirm portal delivery');
+  await expect(page.locator('section.card').filter({ hasText: /Status: delivered/ })).toBeVisible();
+  await expect(page.getByText(/Portal delivered/).first()).toBeVisible();
+});

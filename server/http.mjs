@@ -15,6 +15,7 @@ import { markFinanceAlert } from './operations/finance-alerts.mjs';
 import { readEvidence } from './operations/evidence-files.mjs';
 import { accountDirectory, resetQueue } from './auth/store.mjs';
 import { one } from './db/queries.mjs';
+import { campaignsRead } from './operations/campaigns.mjs';
 
 const maxBody = 200_000;
 const privateHeaders = {
@@ -123,6 +124,13 @@ export async function apiRequest(request, db, identity, { pushEnabled = false } 
       const file = await registerImportSource(db, await propertyContext(db, propertyId, subject), importId);
       return new Response(file.contents, { headers: { ...privateHeaders, 'content-type': 'application/octet-stream',
         'content-disposition': 'attachment; filename="' + file.filename.replace(/[^A-Za-z0-9_.-]/g, '_') + '"' } });
+    }
+    const campaigns = /^\/properties\/([0-9a-f-]{36})\/operations\/campaigns(?:\/([0-9a-f-]{36}))?$/.exec(route);
+    if (campaigns && request.method === 'GET') {
+      const [, propertyId, campaignId] = campaigns;
+      const ctx = await propertyContext(db, propertyId, subject, false, url.searchParams.get('membership'));
+      requireInput(ctx.memberships.length <= 1 || url.searchParams.has('membership'), 'Select an authorised property role and tenancy context.', 409);
+      return json(await campaignsRead(db, ctx, campaignId ?? null, url.searchParams.get('cursor') ?? ''));
     }
     const operations = /^\/properties\/([0-9a-f-]{36})\/operations(?:\/([a-z-]{1,48}))?$/.exec(route);
     if (operations) {

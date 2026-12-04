@@ -28,10 +28,10 @@ export function IntegrationSettings({ model, save, busy, help }) {
   return <section className="stack" id="pilot-ops-integrations" tabIndex={-1} aria-label="Integrations">
     <Panel title="Bulk SMS">
       <div className="pilot-between">
-        <strong>{model.sms.providers.length ? 'Provider available' : 'Provider not selected'}</strong>
-        <Status state={model.sms.status} label="Disabled" />
+        <strong>{model.sms.providers.length ? 'Approved provider driver available' : 'No approved SMS provider configured'}</strong>
+        <Status state={model.sms.status} label="Unavailable" />
       </div>
-      <p className="muted">Send notices through the tenant portal in Messages.</p>
+      <p className="muted">No SMS is sent and no charges are incurred. Provider setup stays unavailable until the provider contract, sender approval, credentials and delivery callback can be verified. Portal notices and subscribed device push remain available.</p>
     </Panel>
     <Panel title={model.kcb.label}
       action={<Button tone="ghost" icon="help" onClick={() => help('provider-integrations', 'ops-integrations')}>Integration guide</Button>}>
