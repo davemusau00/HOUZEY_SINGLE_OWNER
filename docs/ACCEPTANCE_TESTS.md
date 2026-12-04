@@ -16,6 +16,12 @@ This is local branch evidence, not a production release sign-off. Source base: `
 
 The end-to-end tests cover overlay position/dismissal and browser history, preservation of unsaved password fields, single-property repair context and persisted urgent repair creation, arrears-bucket row filtering, and horizontal overflow at 320, 360, 390, 412, 768, 1024 and 1440 CSS pixels. Unit coverage includes due-date boundaries, date-only/leap-day behavior, settled/unknown balances and due-bucket count/amount reconciliation. Screenshots and detailed scope are in [the v0.9.5 implementation status](refactor-v0.9.5/IMPLEMENTATION_STATUS.md). This does not validate physical Android, Safari, assistive technology, production data, live push delivery, KCB, SMS or printer hardware; those acceptance cases remain open.
 
+## Local candidate evidence — v0.9.5 Connect Slice 04
+
+Slice 04 implementation passed `npm run verify` (64 tests, production build and compiled smoke), `npm run test:e2e` (9 Microsoft Edge scenarios), and `npm audit --audit-level=low` (zero vulnerabilities) on Windows with Node.js 26.5.0 and npm 11.17.0. The broadcast browser scenario uses fictional in-memory property and tenancy fixtures; no real tenant communication was sent. See [Connect implementation and evidence](refactor-v0.9.5/CONNECT.md).
+
+The integration suite covers scoped recipient previews, explicit confirmation, private tenancy notices, access and book revalidation, duplicate/concurrent confirmation, cross-property rejection, report/read counts, generic push payload and per-device provider acceptance, and audited payment promises that do not change balances. The tracker records `CO-001`–`CO-020` individually. SMS and scheduled delivery remain disabled and are not represented as working. Individual recipient selection, external partial-failure retry, installed Android cold-start and physical device delivery remain open; the tests do not exercise live delivery or customer acceptance.
+
 ## Manual-first production launch scope
 
 The owner approved production HTTPS, individually invited tenants and use of real property and finance records in manual mode. The owner enters the records after activation. Use the [deployment runbook](PRODUCTION_DEPLOYMENT.md) and [production onboarding guide](OPERATOR_GUIDE.md#production-onboarding).
