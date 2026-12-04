@@ -80,6 +80,8 @@ async function seed() {
   await change('repair-update', { id: repair.target, status: 'assigned', assignee: 'acacia-caretaker', tenantNote: 'A caretaker will inspect the tap.' });
   await change('thread-create', { to: 'acacia-caretaker', title: 'Unit B04 inspection', body: 'Please record the tap inspection in Field notes.' }, 'acacia-manager');
   await change('notice-draft', { tenancy: 'demo-lease-b04', title: 'Welcome to Acacia Court', body: 'You can find your issued bill and receipt under Balance and History.', locale: 'en' });
+  const notice = (await call(path)).deliveries.find(row => row.title === 'Welcome to Acacia Court');
+  await change('notice-send', { id: notice.id });
   const today = todayInKenya();
   await change('checklist-create', { title: 'Daily common-area walk', unit: 'demo-unit-b04', assignee: 'acacia-caretaker',
     start: today, cadence: 'daily', items: [{ label: 'Check for pipe leaks', critical: true }, { label: 'Check corridor lights' }] });

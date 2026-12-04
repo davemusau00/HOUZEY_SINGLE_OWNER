@@ -99,5 +99,13 @@ test('notification links resolve only scoped workspace messages and tenant notic
   assert.equal(messageNotificationRoute(target, workspace('operator')), null);
   alerts[0].view = 'portal';
   assert.deepEqual(messageNotificationRoute(id, workspace('tenant')), { view: 'portal', scope: 'property', target });
+  alerts[0].view = 'repairs';
+  const mixed = { alerts, properties: [{ id: 'property', role: 'tenant', memberships: [
+    { id: 'manager-membership', role: 'manager' }, { id: 'caretaker-membership', role: 'caretaker' },
+  ] }] };
+  alerts[0].membership = 'caretaker-membership';
+  assert.deepEqual(messageNotificationRoute(id, mixed), { view: 'portal', scope: 'property', membership: 'caretaker-membership', target, tab: 'Repairs' });
+  alerts[0].view = 'inbox';
+  assert.deepEqual(messageNotificationRoute(id, mixed), { view: 'portal', scope: 'property', membership: 'caretaker-membership', target, tab: 'Messages' });
   assert.equal(alerts[0].read, false);
 });

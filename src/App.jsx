@@ -8,7 +8,7 @@ import { DocumentSheet } from './features/documents.jsx';
 import { GettingStarted, HelpCenter, OrientationDialog, showSection, TourCard } from './features/books/HelpCenter.jsx';
 import SearchDialog from './features/books/SearchDialog.jsx';
 import { BookList, PropertyForm, PropertyList, PropertyView } from './features/properties.jsx';
-import OperationsPage, { operationalProperties, operationalViews } from './features/operations/OperationsPage.jsx';
+import OperationsPage, { operationalMemberships, operationalProperties, operationalViews } from './features/operations/OperationsPage.jsx';
 import { Notifications } from './features/operations/communications.jsx';
 import { Panel } from './features/operations/forms.jsx';
 import { PortfolioPage, portfolioViews } from './features/operations/portfolio.jsx';
@@ -31,7 +31,7 @@ import './features/auth/auth.css';
 const views = ['books', 'queue', 'add', 'invite', 'accounts', ...portfolioViews, ...operationalViews];
 const bookPath = id => '/books/' + encodeURIComponent(id);
 const propertyPath = id => '/properties/' + encodeURIComponent(id);
-const operationsPath = id => propertyPath(id) + '/operations';
+const operationsPath = (id, membership, action) => propertyPath(id) + '/operations' + (action ? '/' + action : '') + (membership ? '?membership=' + encodeURIComponent(membership) : '');
 
 function locationRoute() {
   const params = new URLSearchParams(window.location.search);
@@ -41,7 +41,7 @@ function locationRoute() {
   if (params.get('property')) return { view: params.get('edit') === '1' ? 'edit' : 'property', id: params.get('property') };
   const view = params.get('view');
   return { view: views.includes(view) ? view : 'today', scope: params.get('scope'), period: params.get('period'),
-    owner: params.get('owner'), target: params.get('target'), tab: params.get('tab') };
+    owner: params.get('owner'), membership: params.get('membership'), target: params.get('target'), tab: params.get('tab') };
 }
 
 function routePath(route) {
@@ -63,7 +63,7 @@ function routePath(route) {
   }
 }
 
-function routeURL({ view, id, scope, period, target, tab, section, owner }) {
+function routeURL({ view, id, scope, period, target, tab, section, owner, membership }) {
   const params = new URLSearchParams();
   if (view === 'book') {
     params.set('book', id);
@@ -75,6 +75,7 @@ function routeURL({ view, id, scope, period, target, tab, section, owner }) {
   if (scope) params.set('scope', scope);
   if (period) params.set('period', period);
   if (owner) params.set('owner', owner);
+  if (membership) params.set('membership', membership);
   if (target) params.set('target', target);
   if (tab) params.set('tab', tab);
   return params.size ? '/?' + params : '/';
@@ -175,12 +176,14 @@ function Workspace({ account, signOut, sessionEnded }) {
     portalOnly && workspace.accountsAdmin ? { view: 'accounts' } : route;
   const canCreate = account.mode !== 'phone' || account.authority === 'owner';
   const tenantMobileNav = staffRoute.view === 'portal' && !workspace?.staff && !workspace?.accountsAdmin &&
-    workspace?.properties.length > 0 && workspace.properties.every(row => row.role === 'tenant');
+    workspace?.properties.length > 0 && workspace.properties.every(row => row.memberships?.length && row.memberships.every(item => item.role === 'tenant'));
   const bottomNav = workspace && (workspace.staff || workspace.accountsAdmin || operationalProperties(workspace, 'portal').length > 0);
   const isPortfolio = portfolioViews.includes(staffRoute.view);
   const operationProperties = operationalProperties(workspace, staffRoute.view);
-  const picked = staffRoute.scope ? operationProperties.find(row => row.id === staffRoute.scope) : operationProperties[0];
-  const operation = useResource(account && picked ? operationsPath(picked.id) : null, workspaceRevision + revision, { retain: true });
+  const picked = staffRoute.scope ? operationProperties.find(row => row.id === staffRoute.scope) : operationProperties.length === 1 ? operationProperties[0] : null;
+  const requiresMembership = (picked?.memberships?.length ?? 0) > 1 && !staffRoute.membership;
+  const operation = useResource(account && picked && !requiresMembership ? operationsPath(picked.id, staffRoute.membership) : null,
+    workspaceRevision + revision, { retain: true });
   const page = useResource(account ? routePath(staffRoute) : null, isPortfolio ? revision + workspaceRevision : revision,
     { retain: isPortfolio || route.view === 'queue' });
   const portalModel = operation.value && { ...operation.value, subject: account.id };
@@ -192,12 +195,16 @@ function Workspace({ account, signOut, sessionEnded }) {
 
   useEffect(() => {
     if (!route.notice || !workspace || desk.loading || desk.error) return;
+    const alert = workspace.alerts.find(item => item.id === route.notice);
     const destination = messageNotificationRoute(route.notice, workspace);
     const next = destination ?? { view: 'today' };
     window.history.replaceState(null, '', routeURL(next));
     setRoute(next);
     setStatus(destination ? '' : 'This notification is unavailable for your account. Open Notifications to see your current alerts.');
     overlay.reset();
+    if (destination && alert && !alert.read && alert.view === 'portal') {
+      void submitOperation(alert.propertyId, alert.version, 'alert-read', { id: alert.id }, undefined, { membership: alert.membership });
+    }
   }, [route.notice, workspace, desk.loading, desk.error]);
 
   useEffect(() => {
@@ -278,8 +285,10 @@ function Workspace({ account, signOut, sessionEnded }) {
       (operationalViews.includes(staffRoute.view) ? portalModel?.id : null);
     const available = operationalViews.includes(view) ? operationalProperties(workspace, view) :
       portfolioViews.includes(view) ? workspace.properties.filter(property => staffRoles.includes(property.role)) : [];
-    const scope = available.some(property => property.id === selectedProperty) ? selectedProperty : null;
-    go({ view, scope }, { target: { main: true } });
+    const scope = available.some(property => property.id === selectedProperty) ? selectedProperty : available.length === 1 ? available[0].id : null;
+    const membership = operationalMemberships(available.find(row => row.id === scope), view).some(item => item.id === staffRoute.membership)
+      ? staffRoute.membership : null;
+    go({ view, scope, membership }, { target: { main: true } });
   }
 
   const refresh = () => {
@@ -354,7 +363,8 @@ function Workspace({ account, signOut, sessionEnded }) {
   };
   async function submitOperation(id, version, action, input = {}, done, options) {
     let output;
-    await submit(operationsPath(id) + '/' + action, { version, input }, result => {
+    const membership = options?.membership ?? (id === portalModel?.id ? staffRoute.membership : null);
+    await submit(operationsPath(id, membership, action), { version, input, ...(membership && { membership }) }, result => {
       output = result;
       if (!['thread-read', 'alert-read'].includes(action)) setStatus(result.summary);
       setRevision(value => value + 1);
@@ -364,14 +374,31 @@ function Workspace({ account, signOut, sessionEnded }) {
   }
 
   const sendOperation = (action, input, options) => submitOperation(
-    portalModel.id, options?.version ?? portalModel.version, action, input, undefined, options);
+    portalModel.id, options?.version ?? portalModel.version, action, input, undefined, { ...options, membership: staffRoute.membership });
   const saveKcbOnboarding = ({ currentPassword, ...input }) => {
-    const command = { version: portalModel.version, ...input };
+    const command = { version: portalModel.version, ...(staffRoute.membership && { membership: staffRoute.membership }), ...input };
     return submit(propertyPath(portalModel.id) + '/integrations/kcb-buni', { ...command, currentPassword }, result => {
       setStatus(result.summary);
       setRevision(value => value + 1);
     }, 'POST', { retryInput: command });
   };
+  async function markAllAlerts() {
+    const unread = (workspace?.alerts ?? []).filter(item => !item.read);
+    for (const item of unread.filter(row => row.finance)) {
+      await submit('/finance-alerts/' + item.id + '/read', {}, () => setWorkspaceRevision(value => value + 1));
+    }
+    for (const item of unread.filter(row => row.task)) {
+      await submit('/work-queue/seen', { id: item.id }, () => setWorkspaceRevision(value => value + 1));
+    }
+    const grouped = new Map();
+    for (const item of unread.filter(row => !row.finance && !row.task)) {
+      if (!grouped.has(item.propertyId)) grouped.set(item.propertyId, item);
+    }
+    for (const item of grouped.values()) {
+      await submitOperation(item.propertyId, item.version, 'alerts-read-all', {}, undefined, { membership: item.membership });
+    }
+  }
+
   const print = model => {
     flushSync(() => setDocumentToPrint(model));
     window.print();
@@ -385,7 +412,7 @@ function Workspace({ account, signOut, sessionEnded }) {
       return;
     }
     if (item.finance) {
-      const jump = () => go({ view: 'portal', scope: item.propertyId, tab: item.tab, target: item.target });
+      const jump = () => go({ view: 'portal', scope: item.propertyId, membership: item.membership, tab: item.tab, target: item.target });
       if (item.read) jump();
       else void submit('/finance-alerts/' + item.id + '/read', {}, () => {
         setWorkspaceRevision(value => value + 1);
@@ -401,11 +428,14 @@ function Workspace({ account, signOut, sessionEnded }) {
       });
       return;
     }
-    const field = workspace.properties.some(row => row.id === item.propertyId && row.role === 'caretaker');
+    const property = workspace.properties.find(row => row.id === item.propertyId);
+    const role = property?.memberships?.find(row => row.id === item.membership)?.role ?? property?.role;
+    const field = role === 'caretaker';
     const view = field && !['checklists', 'readings'].includes(item.view) ? 'portal' : item.view === 'inbox' ? 'messages' : item.view;
-    const jump = () => go({ view, scope: item.propertyId, target: item.target });
+    const tab = field && item.view === 'inbox' ? 'Messages' : field && item.view === 'repairs' ? 'Repairs' : undefined;
+    const jump = () => go({ view, scope: item.propertyId, membership: item.membership, tab, target: item.target });
     if (item.read) jump();
-    else void submitOperation(item.propertyId, item.version, 'alert-read', { id: item.id }, jump);
+    else void submitOperation(item.propertyId, item.version, 'alert-read', { id: item.id }, jump, { membership: item.membership });
   };
   const unread = workspace?.alerts.filter(alert => !alert.read).length ?? 0;
   const changeFilters = changes => go({ ...staffRoute, ...changes, target: null });
@@ -529,7 +559,7 @@ function Workspace({ account, signOut, sessionEnded }) {
     {dialog?.kind === 'help' && <HelpCenter initial={dialog} close={closeDialog} book={book} progress={progress} recommend={recommend} save={saveLearning}
       jump={section => { closeDialog(); setFocus({ section }); }} onTour={selected => { setTour(selected); closeDialog(); }} onOrientation={orientationDialog}
       learningError={learning.error} retry={() => setLearningRevision(value => value + 1)} />}
-    {dialog?.kind === 'alerts' && <Notifications items={workspace?.alerts ?? []} close={closeDialog} open={openAlert}
+    {dialog?.kind === 'alerts' && <Notifications items={workspace?.alerts ?? []} close={closeDialog} open={openAlert} markAll={markAllAlerts}
       pushSettings={account.mode === 'phone' ? openPushSettings : undefined} />}
     {dialog?.kind === 'push-settings' && <Modal title="Message push notifications" icon="bell" onClose={closeDialog}
       subtitle="Get an alert on this device when you receive a team message or tenant notice. Message contents stay inside HOUZEY.">

@@ -248,7 +248,8 @@ export async function phoneFetch(request, db, serveAssets, context = {}) {
       const key = clientKey(request.headers.get('idempotency-key'));
       requireInput(await takeBudget(db, 'signed-action', actor.id, 15 * minutes, 45, Date.parse(at)), 'Too many account requests. Try again in a few minutes.', 429);
       await reauthenticate(db, actor, currentPassword);
-      return result(await updateOperations(db, kcb[1], actor.id, kcbOnboardingAction, { version, input: { channelId, mode } }, key, { actor }));
+      return result(await updateOperations(db, kcb[1], actor.id, kcbOnboardingAction,
+        { version, membership: 'owner', input: { channelId, mode } }, key, { actor }));
     }
     return await applicationFetch(request, db, serveAssets, { identity: actor, phone: true, pushEnabled });
   } catch (error) {

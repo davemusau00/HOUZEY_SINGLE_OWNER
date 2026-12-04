@@ -296,10 +296,22 @@ test('portals and document reports project approved records with isolated tenanc
     const wrong = (await ops(db, p, 'payment-enquiry', { reference: 'BNK-JUNE', amount: 1_200_000, date: '2026-06-05' }, { subject: secondTenant })).target;
     await ops(db, p, 'payment-decision', { id: wrong, decision: 'verified', book: closed.id, receipt: receipt.id, reply: 'Wrong match' }, { status: 422 });
     await ops(db, p, 'payment-decision', { id: enquiry, decision: 'verified', book: closed.id, receipt: receipt.id, reply: 'Found your receipt.' });
+    const aliBill = closed.proof.bills.find(row => row.tenancy === ali).id;
+    await ops(db, p, 'dispute-open', { bill: aliBill, amount: 250_000, note: 'Check the utility line.' }, { subject: secondTenant });
+    await grant(db, p, clerk, 'finance');
     const tenant = await view(db, p, firstTenant);
     assert.equal(tenant.finance.bills.length, 1);
+    assert.equal(tenant.finance.bills[0].verifiedApplied, 1_000_000);
+    assert.equal(tenant.finance.bills[0].balance, 0);
     assert.equal(tenant.finance.receipts.length, 2);
+    assert.equal(tenant.finance.statements[0].openingBalance, 0);
+    assert.equal(tenant.finance.statements[0].billed, 1_000_000);
+    assert.equal(tenant.finance.statements[0].verifiedApplied, 1_000_000);
+    assert.equal(tenant.finance.statements[0].received, 1_700_000);
+    assert.equal(tenant.finance.statements[0].due, 0);
     assert.equal(tenant.enquiries[0].receipt.id, receipt.id);
+    assert.deepEqual(tenant.enquiries[0].history.map(row => row.status), ['new', 'verified']);
+    assert.equal(tenant.enquiries[0].history.some(row => 'by' in row), false);
     assert.equal(tenant.tenancies.some(row => row.id === ali), false);
     assert.deepEqual((await view(db, p, secondTenant)).finance.receipts, []);
     const delegate = await view(db, p, delegated);
@@ -848,7 +860,11 @@ test('bill disputes suppress the disputed portion of reminders and adjustments p
     let book = await issue(db, p, await openBook(db, p));
     const bill = book.issued.bills[0].id;
     const dispute = await ops(db, p, 'dispute-open', { bill, amount: 350_000, note: 'Compare the signed lease and invoice.' }, { subject: firstTenant });
-    assert.equal((await view(db, p, firstTenant)).finance.position.due, 1_000_000);
+    const tenantWithDispute = await view(db, p, firstTenant);
+    assert.equal(tenantWithDispute.finance.position.due, 1_000_000);
+    assert.equal(tenantWithDispute.arrears.disputedTotal, 350_000);
+    assert.equal(tenantWithDispute.arrears.disputes[0].history[0].status, 'open');
+    assert.equal('by' in tenantWithDispute.arrears.disputes[0].history[0], false);
     assert.equal((await view(db, p, clerk)).arrears.bills[0].disputed, 350_000);
     await ops(db, p, 'arrears-remind', { bill, amount: 1_000_000 }, { subject: clerk, status: 409 });
     await ops(db, p, 'arrears-remind', { bill, amount: 650_000 }, { subject: clerk });
@@ -864,6 +880,9 @@ test('bill disputes suppress the disputed portion of reminders and adjustments p
     assert.equal(position.position.due, 650_000);
     assert.equal(position.bills[0].amount, 1_000_000);
     assert.equal(position.adjustments[0].amount, -350_000);
+    const resolvedDispute = (await view(db, p, firstTenant)).arrears.disputes[0];
+    assert.equal(resolvedDispute.history.at(-1).status, 'resolved');
+    assert.equal((await view(db, p, firstTenant)).arrears.disputedTotal, 0);
     const report = await call(db, '/portfolio?period=2026-06');
     assert.equal(report.totals.billed, 1_000_000);
     assert.equal(report.totals.adjustments, -350_000);
@@ -940,5 +959,63 @@ test('a property invitation expires, binds to the intended identity and activate
     await call(db, link, { ...input, key: crypto.randomUUID(), status: 404 });
     await ops(db, p, 'grant-revoke', { id: draft.target });
     await call(db, opPath(p), { subject: firstTenant, status: 404 });
+  } finally { db.close(); }
+});
+
+test('multiple tenancy memberships require explicit context on reads and writes', async () => {
+  const db = openLocalDatabase();
+  try {
+    const p = await create(db);
+    const a = (await addUnit(db, p, '101')).target;
+    const b = (await addUnit(db, p, '102')).target;
+    const leaseA = (await addLease(db, p, a, 'First Tenant', 'MULTI101')).target;
+    const leaseB = (await addLease(db, p, b, 'Second Tenant', 'MULTI102')).target;
+    const household = 'multi-tenancy-account';
+    const addMembership = async scope => {
+      const draft = await ops(db, p, 'draft-grant', { subject: household, role: 'tenant', scope, name: 'Household' });
+      await ops(db, p, 'grant-activate', { id: draft.target });
+      return draft.target;
+    };
+    const membershipA = await addMembership(leaseA);
+    const membershipB = await addMembership(leaseB);
+    await ops(db, p, 'draft-grant', { subject: household, role: 'tenant', scope: leaseA, name: 'Duplicate' }, { status: 409 });
+
+    await call(db, opPath(p), { subject: household, status: 409 });
+    const first = await call(db, opPath(p) + '?membership=' + membershipA, { subject: household });
+    const second = await call(db, opPath(p) + '?membership=' + membershipB, { subject: household });
+    assert.equal(first.role, 'tenant');
+    assert.deepEqual(first.tenancies.map(row => row.id), [leaseA]);
+    assert.deepEqual(second.tenancies.map(row => row.id), [leaseB]);
+
+    const submitted = await call(db, opPath(p) + '/repair-create?membership=' + membershipA, { subject: household, body: {
+      version: first.version, membership: membershipA, input: { title: 'Leaking tap', priority: 'normal', detail: 'Kitchen tap is leaking.' },
+    } });
+    const afterA = await call(db, opPath(p) + '?membership=' + membershipA, { subject: household });
+    const afterB = await call(db, opPath(p) + '?membership=' + membershipB, { subject: household });
+    assert.ok(afterA.repairs.some(row => row.id === submitted.target));
+    assert.equal(afterB.repairs.some(row => row.id === submitted.target), false);
+
+    const other = await create(db, { ...propertyConfig, property: 'Jacaranda Court', propertyCode: 'JACARANDA' });
+    await call(db, opPath(other) + '?membership=' + membershipA, { subject: household, status: 404 });
+  } finally { db.close(); }
+});
+
+test('mark-all notification action reads scoped alerts and team threads without exposing another account', async () => {
+  const db = openLocalDatabase();
+  try {
+    const p = await create(db);
+    await grant(db, p, manager, 'manager');
+    await grant(db, p, caretaker, 'caretaker', null, []);
+    const thread = await ops(db, p, 'thread-create', { to: caretaker, title: 'Pump check', body: 'Please share the inspection result.' }, { subject: manager });
+    await ops(db, p, 'thread-reply', { id: thread.target, body: 'Inspection completed; no leak found.' }, { subject: caretaker });
+    const before = await view(db, p, manager);
+    assert.ok(before.alerts.some(row => !row.read && row.view === 'inbox'));
+    assert.equal(before.threads[0].unread, true);
+    await ops(db, p, 'alerts-read-all', {}, { subject: manager });
+    const after = await view(db, p, manager);
+    assert.equal(after.alerts.some(row => !row.read), false);
+    assert.equal(after.threads[0].unread, false);
+    await ops(db, p, 'alerts-read-all', {}, { subject: manager });
+    await call(db, opPath(p) + '/alerts-read-all', { subject: outsider, status: 404, body: { version: after.version, input: {} } });
   } finally { db.close(); }
 });

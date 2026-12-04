@@ -36,7 +36,9 @@ const guideFor = { units: 'manage-tenancies', census: 'check-units', tenants: 'm
   payments: 'resolve-payment-enquiry', 'owner-finance': 'approve-expense' };
 
 export const operationalViews = Object.keys(allowed).filter(view => !['payments', 'owner-finance'].includes(view));
-export const operationalProperties = (workspace, view) => (workspace?.properties ?? []).filter(row => allowed[view]?.includes(row.role));
+export const operationalMemberships = (property, view) =>
+  (property?.memberships ?? [{ id: null, role: property?.role }]).filter(item => allowed[view]?.includes(item.role));
+export const operationalProperties = (workspace, view) => (workspace?.properties ?? []).filter(row => operationalMemberships(row, view).length > 0);
 
 function focusOperationTarget(target, block = 'nearest') {
   const element = document.getElementById(target);
@@ -97,7 +99,19 @@ export default function OperationsPage({
       <p className="muted">This account has no matching property access. Ask the property operator to activate the relevant access.</p>
     </Panel>;
   }
-  const selected = properties.some(row => row.id === route.scope) ? route.scope : properties[0]?.id;
+  const selectedProperty = properties.find(row => row.id === route.scope) ?? (properties.length === 1 ? properties[0] : null);
+  if (!selectedProperty) return <Panel title="Choose a property" subtitle="Select the property you want to work in.">
+    <div className="pilot-help-list">{properties.map(property => <button type="button" className="pilot-help-option" key={property.id}
+      onClick={() => go({ view, scope: property.id })}><span><strong>{property.name}</strong>
+        <small>{(property.memberships ?? [{ role: property.role }]).map(item => roles[item.role]).filter(Boolean).join(' · ')}</small></span></button>)}</div>
+  </Panel>;
+  const selected = selectedProperty.id;
+  const allowedContexts = operationalMemberships(selectedProperty, view);
+  if ((selectedProperty.memberships?.length ?? 0) > 1 && !route.membership) return <Panel title="Choose your access" subtitle="This account has more than one role or tenancy in this property. Choose the context for this visit.">
+    <div className="pilot-help-list">{allowedContexts.map(item => <button type="button" className="pilot-help-option" key={item.id}
+      onClick={() => go({ ...route, scope: selected, membership: item.id })}><span><strong>{roles[item.role]}</strong>
+        <small>{item.label}</small></span></button>)}</div>
+  </Panel>;
   const content = model && allowed[view].includes(model.role);
   const financial = view === 'payments' || view === 'owner-finance';
   const props = { model, target, send, busy, go, openBook, help };

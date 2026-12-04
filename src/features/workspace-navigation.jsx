@@ -16,7 +16,8 @@ function navigationGroups(workspace, canCreate) {
   if (workspace.accountsAdmin) groups.push(['Access', [['accounts', 'Login accounts', 'users']]]);
   const portalProperties = operationalProperties(workspace, 'portal');
   if (portalProperties.length) {
-    const portalLabel = portalProperties.every(property => property.role === 'tenant') ? 'Tenant portal' : 'Property portal';
+    const portalLabel = portalProperties.every(property => (property.memberships ?? [{ role: property.role }]).every(item => item.role === 'tenant'))
+      ? 'Tenant portal' : 'Property portal';
     const links = [['portal', portalLabel, 'users']];
     if (!workspace.staff) links.push(['checklists', 'Checklists', 'checklist'], ['readings', 'Meter readings', 'document']);
     groups.push(['Portals', links]);

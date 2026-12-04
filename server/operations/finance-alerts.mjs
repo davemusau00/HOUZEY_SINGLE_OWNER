@@ -22,12 +22,18 @@ export function financeAlertWrite(db, property, event, kind, documents, at) {
 const titles = { bill: 'New rent bill', receipt: 'Verified payment receipt', correction: 'Payment correction recorded', adjustment: 'Bill adjustment approved' };
 
 export async function financeAlerts(db, subject) {
-  const rows = await all(db, `select a.id, a.property_id, a.document_number, a.kind, a.created_at, a.read_at
+  const rows = await all(db, `select a.id, a.property_id, a.tenancy_id,
+    (select json_extract(g.value,'$.id') from erp_operations o, json_each(o.data_json,'$.grants') g
+      where o.property_id=a.property_id and json_extract(g.value,'$.subject')=a.recipient
+        and json_extract(g.value,'$.scope')=a.tenancy_id and json_extract(g.value,'$.role')='tenant'
+        and json_extract(g.value,'$.active')=1 limit 1) as membership,
+    a.document_number, a.kind, a.created_at, a.read_at
     from erp_finance_alert a where a.recipient=? and ${activeRecipient('g', 'a.property_id', 'a.recipient', 'a.tenancy_id')}
     order by a.created_at desc, a.id limit 100`, subject);
   return rows.map(row => ({ id: row.id, propertyId: row.property_id, title: titles[row.kind], view: 'portal',
     tab: row.kind === 'bill' ? 'Balance' : row.kind === 'receipt' ? 'History' : 'Statements',
-    target: 'finance-' + row.document_number, at: row.created_at, read: !!row.read_at, finance: true }));
+    target: 'finance-' + row.document_number, at: row.created_at, read: !!row.read_at, finance: true,
+    ...(row.membership && { membership: row.membership }) }));
 }
 
 export async function markFinanceAlert(db, subject, id) {

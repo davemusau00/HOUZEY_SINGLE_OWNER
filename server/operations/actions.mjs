@@ -178,8 +178,9 @@ export async function applyOperation(db, ctx, action, input, at) {
       requireInput(Object.hasOwn(roles, input.role) && input.role !== 'operator', 'Choose the recipient’s property role.');
       const id = text(input.subject, 'the signed-in account ID', 180);
       requireInput(/^[a-z0-9_-]+$/i.test(id) && id !== owner.subject, 'Enter a separate HOUZEY account ID.');
-      requireInput(!data.grants.some(grant => grant.subject === id && !grant.revoked), 'This account already has a grant or draft.', 409);
       const scope = input.role === 'tenant' ? input.scope : null;
+      requireInput(!data.grants.some(grant => grant.subject === id && !grant.revoked && grant.role === input.role && grant.scope === scope),
+        'This account already has this property role or tenancy.', 409);
       requireInput(input.role !== 'tenant' || find(data.tenancies, scope), 'Choose the tenant’s exact tenancy.');
       const units = input.role === 'caretaker' && Array.isArray(input.units) ? [...new Set(input.units)] : [];
       requireInput(units.every(unit => find(data.units, unit)), 'Choose units from this property.');
@@ -215,7 +216,7 @@ export async function applyOperation(db, ctx, action, input, at) {
         requireInput(!grant.active, 'This access is already active.', 409);
         grant.active = true;
         grant.activated = at;
-        emit([grant.subject], 'Property access is ready', grant.role === 'tenant' || grant.role === 'owner' || grant.role === 'delegate' || grant.role === 'caretaker' ? 'portal' : 'today');
+        emit([grant.subject], 'Property access is ready', grant.role === 'tenant' || grant.role === 'owner' || grant.role === 'delegate' || grant.role === 'caretaker' ? 'portal' : 'today', grant.id);
       } else {
         grant.active = false;
         grant.revoked = at;
@@ -228,7 +229,7 @@ export async function applyOperation(db, ctx, action, input, at) {
       requireInput(grant && !grant.revoked && grant.role === 'caretaker', 'This caretaker grant is unavailable.');
       requireInput(Array.isArray(input.units) && input.units.every(unit => find(data.units, unit)), 'Select units from this property.');
       grant.units = [...new Set(input.units)];
-      emit([grant.subject], 'Your unit assignments changed', 'portal');
+      emit([grant.subject], 'Your unit assignments changed', 'portal', grant.id);
       return { summary: 'Caretaker unit assignments updated' };
     }
     case 'settings-save': {
@@ -299,7 +300,7 @@ export async function applyOperation(db, ctx, action, input, at) {
         'This evidence is already awaiting review.', 409);
       const row = { id: uuid(), tenancy, date, amount, reference, reported: reportedChannel(ctx, input.channel),
         detail: memo(input.detail, 'an evidence note', 400, false), at,
-        origin: action === 'payment-enquiry' ? 'tenant' : 'staff', status: 'new' };
+        origin: action === 'payment-enquiry' ? 'tenant' : 'staff', status: 'new', history: [{ status: 'new', at, by: member.name }] };
       data.enquiries.push(row);
       emit(recipients(moneyRoles), 'Payment evidence needs review', 'payments', row.id);
       return { summary: 'Payment evidence submitted', target: row.id };
@@ -318,6 +319,7 @@ export async function applyOperation(db, ctx, action, input, at) {
       row.status = input.decision;
       row.reply = memo(input.reply, 'the review result', 500);
       row.reviewed = at;
+      (row.history ??= []).push({ status: row.status, at, by: member.name, note: row.reply });
       emit(tenants(row.tenancy), 'Payment review completed', 'portal', row.id);
       return { summary: 'Payment review completed', target: row.id };
     }
@@ -421,6 +423,20 @@ export async function applyOperation(db, ctx, action, input, at) {
         }
       }
       return { summary: 'Notification opened', target: alert.target };
+    }
+    case 'alerts-read-all': {
+      const unread = data.alerts.filter(alert => alert.subject === subject && !alert.read);
+      for (const alert of unread) {
+        alert.read = true;
+        const thread = alert.view === 'inbox' ? find(data.threads, alert.target) : null;
+        if (thread && canReadThread(ctx, thread)) {
+          thread.read = { ...thread.read, [subject]: thread.messages.at(-1).id };
+          for (const item of data.alerts) {
+            if (item.subject === subject && item.view === 'inbox' && item.target === thread.id) item.read = true;
+          }
+        }
+      }
+      return { summary: 'Notifications marked as read', count: unread.length };
     }
     default:
       requireInput(false, 'This property action is unavailable.', 404);

@@ -2,6 +2,7 @@ import { bookPropertyId, all, one } from '../db/queries.mjs';
 import { stageOf } from '../books/commands.mjs';
 import { publishedProof } from '../books/accounting.mjs';
 import { requireInput } from '../books/inputs.mjs';
+import { todayInKenya } from '../../shared/operations.mjs';
 
 function unpack(row) {
   const state = JSON.parse(row.state_json);
@@ -77,8 +78,10 @@ export async function portalFinance(db, ctx, books) {
         fee: totals.fee, payable: totals.available, payout: payout ? { date: payout.date, amount: payout.amount } : null };
     }),
   };
-  const bills = [];
+  const billIndex = new Map();
   const receipts = [], adjustments = [], opening = [];
+  const statements = [];
+  const openingIds = new Set();
   const projections = books.map(book => ({ ...book, proof: proofFor(book.state) }));
   let position = null;
   for (const book of projections) {
@@ -86,8 +89,10 @@ export async function portalFinance(db, ctx, books) {
     const { proof } = book;
     const matching = proof.bills.filter(bill => bill.tenancy === scope);
     for (const bill of matching) {
-      bills.push({ id: bill.id, bookId: id, period: state.config.period, due: bill.due, issued: bill.issueDate,
-        rent: bill.issuedRent ?? bill.rent, water: bill.issuedWater ?? bill.water, amount: (bill.issuedRent ?? bill.rent) + (bill.issuedWater ?? bill.water),
+      if (billIndex.has(bill.id)) continue;
+      const rent = bill.issuedRent ?? bill.rent, water = bill.issuedWater ?? bill.water;
+      billIndex.set(bill.id, { id: bill.id, bookId: id, period: bill.period ?? state.config.period, due: bill.due, issued: bill.issueDate,
+        rent, water, amount: rent + water, verifiedApplied: bill.rentPaid + bill.waterPaid,
         balance: bill.balance, billingDetail: bill.billingDetail });
     }
     receipts.push(...proof.receipts.filter(receipt => receiptTenancy(receipt, state, proof) === scope)
@@ -99,9 +104,29 @@ export async function portalFinance(db, ctx, books) {
       id: row.id, kind: row.amount < 0 ? 'Bill credit adjustment' : 'Bill debit adjustment', date: row.date, amount: row.amount, original: row.bill,
     })));
     if (state.opening?.source.kind === 'migration') {
-      opening.push(...state.opening.arrears.filter(row => row.tenancy === scope).map(row => ({
-        id: row.id, kind: 'Opening arrears', date: state.config.start, amount: row.rent + row.water,
-      })));
+      for (const row of state.opening.arrears.filter(item => item.tenancy === scope)) {
+        if (openingIds.has(row.id)) continue;
+        openingIds.add(row.id);
+        opening.push({ id: row.id, kind: 'Opening arrears', date: state.config.start, amount: row.rent + row.water });
+      }
+    }
+    if (state.close) {
+      const periodBills = (state.issued?.bills ?? []).filter(bill => bill.tenancy === scope);
+      const periodReceipts = proof.receipts.filter(receipt => receiptTenancy(receipt, state, proof) === scope && receipt.date?.slice(0, 7) === state.config.period);
+      const outstanding = (proof.outstandingBills ?? []).filter(bill => bill.tenancy === scope)
+        .reduce((sum, bill) => sum + bill.rent + bill.water, 0);
+      const held = (proof.tenantHolds ?? []).find(hold => hold.tenancy === scope);
+      const openingBalance = (state.opening?.arrears ?? []).filter(row => row.tenancy === scope)
+        .reduce((sum, row) => sum + row.rent + row.water, 0);
+      statements.push({ period: state.config.period, bookId: id, statementId: state.close.statementId,
+        approvedAt: state.close.approvedAt, source: 'closed', openingBalance,
+        billed: periodBills.reduce((sum, bill) => sum + bill.rent + bill.water, 0),
+        verifiedApplied: periodBills.reduce((sum, bill) => {
+          const published = proof.bills.find(row => row.id === bill.id);
+          return sum + (published?.rentPaid ?? 0) + (published?.waterPaid ?? 0);
+        }, 0),
+        received: periodReceipts.reduce((sum, receipt) => sum + receipt.amount, 0),
+        due: outstanding, deposit: held?.deposit ?? 0, credit: held?.credit ?? 0 });
     }
     if (!position) {
       const due = (proof.outstandingBills ?? matching.map(bill => ({ ...bill, rent: bill.rent - bill.rentPaid, water: bill.water - bill.waterPaid })))
@@ -114,5 +139,6 @@ export async function portalFinance(db, ctx, books) {
         source: state.close ? 'closed' : 'open', asOf: state.close?.approvedAt ?? activity.sort().at(-1) };
     }
   }
-  return { position, bills, receipts, opening, adjustments };
+  return { position: position && { ...position, asOf: todayInKenya() }, bills: [...billIndex.values()], receipts, opening, adjustments,
+    statements: statements.sort((a, b) => b.period.localeCompare(a.period)) };
 }

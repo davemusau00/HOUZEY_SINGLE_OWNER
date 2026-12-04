@@ -1,4 +1,4 @@
-import { staffRoles } from '../../shared/operations.mjs';
+import { portalRoles, staffRoles } from '../../shared/operations.mjs';
 
 const alertIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -11,14 +11,22 @@ export function messageNotificationRoute(id, workspace) {
   const alert = workspace.alerts.find(item => item.id === id);
   const property = alert && workspace.properties.find(item => item.id === alert.propertyId);
   if (!property || !messageNotificationId(alert.target)) return null;
-  if (alert.view === 'portal' && property.role === 'tenant') {
-    return { view: 'portal', scope: property.id, target: alert.target };
+  const membership = property.memberships?.find(item => item.id === alert.membership);
+  const role = membership?.role ?? property.role;
+  const scoped = { scope: property.id, ...(membership && { membership: membership.id }), target: alert.target };
+  if (alert.view === 'portal' && portalRoles.includes(role)) {
+    return { view: 'portal', ...scoped };
   }
-  if (alert.view !== 'inbox') return null;
-  if (property.role === 'caretaker') {
-    return { view: 'portal', scope: property.id, tab: 'Messages', target: alert.target };
+  if (alert.view === 'inbox' && role === 'caretaker') {
+    return { view: 'portal', ...scoped, tab: 'Messages' };
   }
-  return staffRoles.includes(property.role) ? { view: 'messages', scope: property.id, target: alert.target } : null;
+  if (alert.view === 'repairs' && role === 'caretaker') return { view: 'portal', ...scoped, tab: 'Repairs' };
+  if (alert.view === 'inbox') return staffRoles.includes(role) ? { view: 'messages', ...scoped } : null;
+  const pages = { repairs: ['repairs', [...staffRoles, 'caretaker']], payments: ['payments', ['operator', 'finance', 'desk']],
+    'owner-finance': ['owner-finance', ['operator', 'finance', 'manager']], settings: ['settings', ['operator', 'finance']],
+    tenants: ['tenants', staffRoles], today: ['today', staffRoles] };
+  const page = pages[alert.view];
+  return page?.[1].includes(role) ? { view: page[0], ...scoped } : null;
 }
 
 export function supportsMessagePush() {

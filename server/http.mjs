@@ -128,7 +128,8 @@ export async function apiRequest(request, db, identity, { pushEnabled = false } 
     if (operations) {
       const [, id, action] = operations;
       if (!action && request.method === 'GET') {
-        const model = await operationView(db, id, subject, { showIntegrations: phone && identity.authority === 'owner' });
+        const model = await operationView(db, id, subject, { showIntegrations: phone && identity.authority === 'owner',
+          membership: url.searchParams.get('membership') });
         if (phone && model.role === 'operator' && identity.authority === 'owner') {
           model.loginAccounts = (await accountDirectory(db, identity)).filter(row => row.id !== subject && row.status !== 'suspended')
             .map(({ id, name, phone, status }) => ({ id, name, phone, status }));
@@ -144,6 +145,7 @@ export async function apiRequest(request, db, identity, { pushEnabled = false } 
       if (action && request.method === 'POST') {
         requireInput(action !== 'grant-accept', 'Use the property invitation link.', 404);
         const body = await readJSON(request, url.origin, action === 'attach-evidence' ? 1_000_000 : maxBody);
+        body.membership ??= url.searchParams.get('membership');
         if (phone && action === 'draft-grant') {
           const account = await one(db, "select name from erp_login_account where subject=? and workspace_subject=? and status<>'suspended'", body.input?.subject ?? '', identity.scope);
           requireInput(account, 'Choose an available login account from your workspace.', 422);

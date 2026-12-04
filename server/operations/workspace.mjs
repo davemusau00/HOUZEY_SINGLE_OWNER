@@ -4,8 +4,8 @@ import { readableBooks } from '../books/repository.mjs';
 import { reviewQueue, taskKey } from '../review-queue.mjs';
 import { all, one } from '../db/queries.mjs';
 import { activeActor, actorValues } from '../auth/store.mjs';
-import { censusReviewRoles, moneyRoles, portalRoles, staffRoles, teamRoles, unitName, walkRoles } from '../../shared/operations.mjs';
-import { accessibleProperties, canReadThread, emptyOperations, propertyContext, team, tenancyUnits, visibleRepair } from './access.mjs';
+import { censusReviewRoles, moneyRoles, portalRoles, roles, staffRoles, teamRoles, unitName, walkRoles } from '../../shared/operations.mjs';
+import { accessibleProperties, canReadThread, emptyOperations, propertyContext, propertyMemberships, team, tenancyUnits, visibleRepair } from './access.mjs';
 import { applyOperation } from './actions.mjs';
 import { visibleUnitChecks } from './census.mjs';
 import { checklistTasks, checklistView } from './checklists.mjs';
@@ -29,8 +29,9 @@ const messageView = (thread, subject) => ({
 });
 const alertsFor = ({ data, member }) => data.alerts.filter(row => row.subject === member.subject).map(({ subject, ...row }) => row);
 
-export async function operationView(db, id, subject, { showIntegrations = false } = {}) {
-  const ctx = await propertyContext(db, id, subject);
+export async function operationView(db, id, subject, { showIntegrations = false, membership = null } = {}) {
+  const ctx = await propertyContext(db, id, subject, false, membership);
+  requireInput(ctx.memberships.length <= 1 || membership, 'Select an authorised property role and tenancy context.', 409);
   const { role, scope } = ctx.member;
   const { config, data } = ctx;
   const internal = staffRoles.includes(role);
@@ -45,14 +46,22 @@ export async function operationView(db, id, subject, { showIntegrations = false 
   })) : assigned.map(({ reporter, tenancy, history, ...row }) => ({ ...row, ...(internal && { tenancy }), history }));
   const directory = teamRoles.includes(role) ? team(data, ctx.owner) : [];
   const people = directory.map(({ name, role, subject }) => ({ name, role, subject }));
-  const view = { id, version: ctx.version, property: config.property, role, mode: config.mode,
+  const contexts = propertyMemberships(ctx).map(item => {
+    const lease = item.role === 'tenant' ? data.tenancies.find(row => row.id === item.scope) : null;
+    const unit = lease && data.units.find(row => row.id === lease.unit);
+    return { id: item.id, role: item.role, scope: item.scope ?? null,
+      label: item.role === 'tenant' && lease ? [unitName(unit ?? {}), lease.terms.at(-1)?.reference].filter(Boolean).join(' · ') : roles[item.role] ?? item.role };
+  });
+  const view = { id, version: ctx.version, membership: ctx.member.id ?? null, contexts, property: config.property, role, mode: config.mode,
     units, repairs, alerts: alertsFor(ctx),
     tenancies: internal ? leases(data).map(lease => walkRoles.includes(role) ? lease : { ...lease, contact: undefined })
       : role === 'tenant' ? leases(data, scope).map(({ contact, ...lease }) => lease) : [],
     fieldNotes: internal ? data.fieldNotes : field ? data.fieldNotes.filter(note => note.author === subject) : [],
     enquiries: staffMoney || role === 'desk' ? data.enquiries : role === 'tenant'
-      ? data.enquiries.filter(row => row.tenancy === scope).map(({ origin, detail, channelVerified, ...row }) => ({
+      ? data.enquiries.filter(row => row.tenancy === scope).map(({ origin, detail, channelVerified, history, ...row }) => ({
         ...row, channelVerified: channelVerified ? { label: channelVerified.label, paybill: channelVerified.paybill } : null,
+        history: (history ?? [{ status: 'new', at: row.at }, ...(row.reviewed ? [{ status: row.status, at: row.reviewed, note: row.reply }] : [])])
+          .map(({ status, at, note }) => ({ status, at, note })),
       })) : [],
     expenses: staffMoney || role === 'manager' ? data.expenses.map(({ maker, ...row }) => ({ ...row, mine: maker === subject })) : [],
     expenseRequests: expenseRequests(ctx).map(({ maker, ...row }) => row),
@@ -117,12 +126,14 @@ export async function updateOperations(db, id, subject, action, body, key, { act
       'Use the verified owner settings to change this integration.', 403);
   }
   const accepting = action === 'grant-accept';
-  const ctx = await propertyContext(db, id, subject, accepting);
+  const membership = body.membership ?? null;
+  const ctx = await propertyContext(db, id, subject, accepting, membership);
+  requireInput(accepting || ctx.memberships.length <= 1 || membership, 'Select an authorised property role and tenancy context.', 409);
   const { input = {} } = body;
   const version = accepting ? ctx.version : body.version;
   requireInput(Number.isInteger(version) && version >= 0 && input && typeof input === 'object' && !Array.isArray(input),
     'Include an operation and the version you reviewed.', 400);
-  const fingerprint = await digest(JSON.stringify({ action, ...(accepting ? {} : { version }), input }));
+  const fingerprint = await digest(JSON.stringify({ action, ...(accepting ? {} : { version }), ...(membership && { membership }), input }));
   const saved = () => one(db, 'select fingerprint, revision, summary, target from erp_operations_event where property_id=? and actor=? and client_key=?', id, subject, key);
   const replay = row => {
     requireInput(row.fingerprint === fingerprint, 'This request key belongs to a different action.', 409);
@@ -204,8 +215,14 @@ export function operationTasks(ctx) {
 
 export async function workspace(db, subject) {
   const [properties, books] = await Promise.all([accessibleProperties(db, subject), readableBooks(db, subject)]);
-  const active = properties.map(({ id, config, member }) => ({ id, name: config.property, role: member.role }));
-  const staff = !active.length || active.some(row => staffRoles.includes(row.role)) || books.length > 0;
+  const active = properties.map(ctx => ({ id: ctx.id, name: ctx.config.property, role: ctx.member.role,
+    memberships: propertyMemberships(ctx).map(item => {
+      const lease = item.role === 'tenant' ? ctx.data.tenancies.find(row => row.id === item.scope) : null;
+      const unit = lease && ctx.data.units.find(row => row.id === lease.unit);
+      return { id: item.id, role: item.role, scope: item.scope ?? null,
+        label: item.role === 'tenant' && lease ? [unitName(unit ?? {}), lease.terms.at(-1)?.reference].filter(Boolean).join(' · ') : roles[item.role] ?? item.role };
+    }) }));
+  const staff = !active.length || active.some(row => row.memberships.some(item => staffRoles.includes(item.role))) || books.length > 0;
   const [financeTasks, reads, routineTasks, readingTasks, financeInbox] = await Promise.all([
     reviewQueue(db, subject, books), all(db, 'select task_key from erp_queue_seen where subject=?', subject),
     Promise.all(properties.map(ctx => checklistTasks(db, ctx))),
@@ -217,11 +234,35 @@ export async function workspace(db, subject) {
     const recent = await all(db, "select revision, summary, event_at as at from erp_operations_event where property_id=? and action not in ('thread-create','thread-reply','thread-read','alert-read','census-save','census-discard') order by revision desc limit 8", ctx.id);
     return recent.map(row => ({ ...row, property: ctx.config.property, propertyId: ctx.id }));
   }));
-  const alerts = properties.flatMap(ctx => alertsFor(ctx).map(alert => ({
-    ...alert, propertyId: ctx.id, version: ctx.version, property: ctx.config.property,
-  })));
+  const alerts = properties.flatMap(ctx => alertsFor(ctx).map(alert => {
+    const memberships = propertyMemberships(ctx);
+    const delivery = ctx.data.deliveries.find(row => row.id === alert.target);
+    const repair = ctx.data.repairs.find(row => row.id === alert.target);
+    const dispute = ctx.data.disputes?.find(row => row.id === alert.target);
+    const enquiry = (ctx.data.enquiries ?? []).find(row => row.id === alert.target);
+    const thread = ctx.data.threads.find(row => row.id === alert.target);
+    const grant = ctx.data.grants.find(row => row.id === alert.target && row.subject === subject && row.active);
+    const tenancy = delivery?.tenancy ?? repair?.tenancy ?? dispute?.tenancy ?? enquiry?.tenancy;
+    const tenantMembership = alert.view === 'portal' && tenancy
+      ? memberships.find(row => row.role === 'tenant' && row.scope === tenancy) : null;
+    const targetMembership = grant ? memberships.find(row => row.id === grant.id) : null;
+    const rolesForView = alert.view === 'inbox' ? teamRoles
+      : alert.view === 'payments' ? [...moneyRoles, 'desk']
+        : alert.view === 'owner-finance' ? ['operator', 'finance', 'manager']
+          : alert.view === 'repairs' ? ['operator', 'manager', 'desk', 'caretaker']
+            : alert.view === 'settings' ? ['operator']
+              : alert.view === 'tenants' ? staffRoles
+                : alert.view === 'portal' ? ['tenant', 'owner', 'delegate', 'caretaker'] : staffRoles;
+    const selected = tenantMembership ?? targetMembership ?? memberships.find(row => rolesForView.includes(row.role)) ??
+      (memberships.length === 1 ? memberships[0] : null);
+    const category = alert.view === 'payments' || dispute || enquiry ? 'payments'
+      : delivery ? 'notices' : repair || thread ? 'support'
+        : grant || alert.view === 'settings' ? 'access' : 'operations';
+    return { ...alert, category, propertyId: ctx.id, version: ctx.version, property: ctx.config.property,
+      ...(selected?.id && { membership: selected.id }) };
+  }));
   const names = new Map(active.filter(row => row.role === 'tenant').map(row => [row.id, row.name]));
-  alerts.push(...financeInbox.filter(row => names.has(row.propertyId)).map(row => ({ ...row, property: names.get(row.propertyId) })));
+  alerts.push(...financeInbox.filter(row => names.has(row.propertyId)).map(row => ({ ...row, category: 'payments', property: names.get(row.propertyId) })));
   alerts.push(...financeTasks.map(task => ({ task, id: taskKey(task), property: task.property, title: task.title,
     at: task.since, read: seen.has(taskKey(task)) })));
   return { properties: active, alerts: alerts.sort((a, b) => b.at.localeCompare(a.at)),

@@ -3,7 +3,7 @@ import { ReceiptActions } from '../documents.jsx';
 import { Button, Icon, Modal, TabBar } from '../../components.jsx';
 import { roles, walkRoles } from '../../../shared/operations.mjs';
 import { dayLabel, kes } from '../../lib/format.mjs';
-import { Amount, CommandForm, Field, leaseOptions, Note, Panel, Reveal, Select, Status, unitOptions } from './forms.jsx';
+import { Amount, CommandForm, Field, leaseOptions, Note, Panel, Reveal, Select, Status, Timeline, unitOptions } from './forms.jsx';
 
 export function Inbox({ model, send, busy, target, select, t = value => value }) {
   const [open, setOpen] = useState(false);
@@ -92,9 +92,13 @@ export function Messages({ model, send, busy, target, go }) {
   </div>;
 }
 
-export function EnquiryForm({ model, send, busy, tenant, t = value => value }) {
+export function EnquiryForm({ model, send, busy, tenant, t = value => value, onSuccess }) {
   return <CommandForm label={t(tenant ? 'Send for review' : 'Record payment evidence')} busy={busy} amounts={['amount']}
-    run={input => send(tenant ? 'payment-enquiry' : 'payment-evidence', input)}>
+    run={async input => {
+      const result = await send(tenant ? 'payment-enquiry' : 'payment-evidence', input);
+      if (result) onSuccess?.(result);
+      return result;
+    }}>
     {!tenant && <Select name="tenancy" label="Tenancy" items={leaseOptions(model.tenancies)} />}
     <div className="pilot-form-grid">
       <Field name="reference" label={t('Transaction reference')} maxLength={80} />
@@ -108,7 +112,7 @@ export function EnquiryForm({ model, send, busy, tenant, t = value => value }) {
   </CommandForm>;
 }
 
-export function Enquiries({ model, send, busy, target, print, t = value => value }) {
+export function Enquiries({ model, send, busy, target, print, t = value => value, hideCreate = false }) {
   const tenant = model.role === 'tenant';
   const review = ['operator', 'finance'].includes(model.role);
   const [filter, setFilter] = useState('all');
@@ -117,9 +121,9 @@ export function Enquiries({ model, send, busy, target, print, t = value => value
     (!channel || (row.channelVerified?.id ?? row.reported?.id) === channel));
   return <Panel title={t(tenant ? 'Payment enquiries' : 'Payment evidence and enquiries')}
     subtitle={tenant ? undefined : 'Link an approved receipt to evidence submitted by staff or tenants.'}>
-    <Reveal label={t(tenant ? 'Report a missing payment' : 'Record payment evidence')} id="new-payment">
+    {!hideCreate && <Reveal label={t(tenant ? 'Report a missing payment' : 'Record payment evidence')} id="new-payment">
       <EnquiryForm model={model} send={send} busy={busy} tenant={tenant} t={t} />
-    </Reveal>
+    </Reveal>}
     {!tenant && <div className="pilot-form-grid">
       <Select label="Review status" placeholder={null} value={filter} onChange={event => setFilter(event.target.value)}
         items={[[ 'all', 'All enquiries'], ['new', 'Awaiting review'], ['verified', 'Verified'], ['unconfirmed', 'Unconfirmed']]} />
@@ -139,6 +143,7 @@ export function Enquiries({ model, send, busy, target, print, t = value => value
         {row.detail && <p>{row.detail}</p>}{row.reply && <p>{row.reply}</p>}
         {row.receipt && <span>{t('Verified receipt')} · {row.receipt.id}</span>}
         {row.receipt && print && <ReceiptActions propertyId={model.id} bookId={row.receipt.bookId} receiptId={row.receipt.id} print={print} t={t} />}
+        <Timeline rows={row.history ?? [{ status: 'new', at: row.at }, ...(row.reviewed ? [{ status: row.status, at: row.reviewed, note: row.reply }] : [])]} />
         {review && row.status === 'new' && <>
           <Reveal label="Link verified receipt"><CommandForm label="Link receipt and respond" busy={busy} read={input => {
             const [book, receipt] = input.proof.split('|');
@@ -167,9 +172,10 @@ export function Enquiries({ model, send, busy, target, print, t = value => value
 
 export function AccessSettings({ model, send, busy, go }) {
   const [role, setRole] = useState('manager');
+  const [scope, setScope] = useState('');
   const [invitation, setInvitation] = useState(null);
-  const activeSubjects = new Set((model.grants ?? []).filter(row => !row.revoked).map(row => row.subject));
-  const options = model.loginAccounts?.filter(row => !activeSubjects.has(row.id));
+  const options = model.loginAccounts?.filter(row => !(model.grants ?? []).some(grant => !grant.revoked && grant.subject === row.id &&
+    grant.role === role && (role !== 'tenant' || grant.scope === scope)));
   async function makeLink(row) {
     setInvitation(null);
     const token = [crypto.randomUUID(), crypto.randomUUID()].join('').replaceAll('-', '');
@@ -193,11 +199,11 @@ export function AccessSettings({ model, send, busy, go }) {
             : <><Field name="name" label="Name" maxLength={90} /><Field name="subject" label="HOUZEY account ID" maxLength={180} /></>}
           <Select name="role" label="Property role" placeholder={null} value={role} onChange={event => setRole(event.target.value)}
             items={Object.entries(roles).filter(([key]) => key !== 'operator')} />
-          {role === 'tenant' && <Select name="scope" label="Tenancy" items={leaseOptions(model.tenancies)} />}
+          {role === 'tenant' && <Select name="scope" label="Tenancy" value={scope} onChange={event => setScope(event.target.value)} items={leaseOptions(model.tenancies)} />}
           {role === 'caretaker' && <Select name="units" label="Assigned units (select one or more)" multiple required={false} placeholder={null}
             items={unitOptions(model.units)} defaultValue={[]} />}
         </div>
-        {options?.length === 0 && <p className="muted">Create or activate a login account before granting access here.</p>}
+        {options?.length === 0 && <p className="muted">No login account is available for this role and tenancy. Create or activate another account, or choose a different tenancy.</p>}
       </CommandForm></Reveal>
       {(model.grants ?? []).map(row => <div className="ops-note stack-tight" key={row.id} id={row.id} tabIndex={-1}>
         <div className="pilot-between"><div><strong>{row.name}</strong><p>{roles[row.role]} · <code className="wrap-anywhere">{row.subject}</code></p></div>
@@ -231,13 +237,30 @@ export function AccessSettings({ model, send, busy, go }) {
   </div>;
 }
 
-export function Notifications({ items, close, open, pushSettings }) {
+export function Notifications({ items, close, open, pushSettings, markAll }) {
+  const [category, setCategory] = useState('all');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const categories = [
+    ['all', 'All categories'], ['payments', 'Payments'], ['notices', 'Property notices'],
+    ['support', 'Support'], ['operations', 'Operations'], ['access', 'Access'],
+  ];
+  const unread = items.filter(item => !item.read).length;
+  const visible = items.filter(item => (!unreadOnly || !item.read) && (category === 'all' || item.category === category));
+  const labels = Object.fromEntries(categories);
   return <Modal title="Notifications" icon="bell" drawer onClose={close}>
     {pushSettings && <div className="inline"><Button icon="settings" onClick={pushSettings}>Push notification settings</Button></div>}
-    {items.length ? <div className="pilot-help-list">{items.map(item => <button type="button" className="pilot-help-option" onClick={() => open(item)} key={item.id}>
-      <Icon name={item.read ? 'check' : 'bell'} size={17} /><span><strong>{item.title}</strong><small>{item.property} · {dayLabel(item.at)}</small></span>
+    {items.length > 0 && <div className="ops-notification-tools">
+      <TabBar items={[{ id: false, label: 'All' }, { id: true, label: 'Unread (' + unread + ')' }]}
+        active={unreadOnly} onChange={setUnreadOnly} label="Notification read state" />
+      <label className="pilot-field"><span>Category</span><select value={category} onChange={event => setCategory(event.target.value)}>
+        {categories.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+      </select></label>
+      <Button icon="check" disabled={!unread} onClick={() => markAll?.()}>{unread ? 'Mark all as read' : 'All notifications read'}</Button>
+    </div>}
+    {visible.length ? <div className="pilot-help-list">{visible.map(item => <button type="button" className="pilot-help-option" onClick={() => open(item)} key={item.id}>
+      <Icon name={item.read ? 'check' : 'bell'} size={17} /><span><strong>{item.title}</strong><small>{labels[item.category] ?? 'Operations'} · {item.property} · {dayLabel(item.at)} · {item.read ? 'Read' : 'Unread'}</small></span>
       {!item.read && <span className="ops-unread" aria-label="Unread" />}
       <Icon name="chevronRight" size={15} />
-    </button>)}</div> : <p className="muted">You’re caught up.</p>}
+    </button>)}</div> : <p className="muted" role="status">{items.length ? 'No notifications match these filters.' : 'You’re caught up.'}</p>}
   </Modal>;
 }

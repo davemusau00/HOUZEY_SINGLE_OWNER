@@ -11,22 +11,38 @@ const configOf = row => JSON.parse(row.settings_json);
 const recipient = (data, subject) => data.grants.find(grant => grant.active && grant.subject === subject);
 export const team = (data, owner) => [owner, ...data.grants.filter(grant => grant.active && teamRoles.includes(grant.role))];
 
-export async function propertyContext(db, id, subject, acceptingInvitation = false) {
+export function propertyMemberships(ctx) {
+  const subject = ctx.subject ?? ctx.member?.subject;
+  const memberships = [];
+  if (ctx.owner.subject === subject) memberships.push({ id: 'owner', subject, role: 'operator', scope: null, units: [], name: ctx.owner.name });
+  memberships.push(...ctx.data.grants.filter(grant => grant.active && grant.subject === subject));
+  return memberships;
+}
+
+export async function propertyContext(db, id, subject, acceptingInvitation = false, membershipId = null) {
   const row = await one(db, 'select p.*, o.version as ops_version, o.data_json from erp_property p left join erp_operations o on o.property_id=p.id where p.id=?', id);
   if (row) {
     const data = row.data_json ? JSON.parse(row.data_json) : emptyOperations();
     const config = configOf(row);
-    const owner = { subject: row.owner_subject, role: 'operator', name: config.operator };
+    const owner = { id: 'owner', subject: row.owner_subject, role: 'operator', name: config.operator, scope: null, units: [] };
     const draft = acceptingInvitation ? data.grants.find(row => row.subject === subject && !row.revoked && !row.active && row.invitation) : null;
-    const member = owner.subject === subject ? owner : recipient(data, subject) ?? draft;
+    const memberships = [
+      ...(owner.subject === subject ? [owner] : []),
+      ...data.grants.filter(grant => grant.active && grant.subject === subject),
+    ];
+    const selected = membershipId ? memberships.find(item => item.id === membershipId) : null;
+    requireInput(!membershipId || selected, 'This property role or tenancy is unavailable for this account.', 404);
+    const member = selected ?? (acceptingInvitation
+      ? draft ?? (owner.subject === subject ? owner : recipient(data, subject))
+      : owner.subject === subject ? owner : recipient(data, subject));
     requireInput(member, 'This property workspace is unavailable.', 404);
-    return { id, config, owner, member, data, version: row.ops_version ?? 0 };
+    return { id, config, owner, member, memberships, subject, data, version: row.ops_version ?? 0 };
   }
   const legacy = await one(db, "select b.state_json, b.created_at from pilot_book b join pilot_member m on m.book_id=b.id where b.id=? and m.subject=? and m.role='owner' and " + bookPropertyId + '=?', id, subject, id);
   requireInput(legacy, 'This property workspace is unavailable.', 404);
   const config = propertySettings(JSON.parse(legacy.state_json).config);
-  const owner = { subject, role: 'operator', name: config.operator };
-  return { id, config, owner, member: owner, version: 0, data: emptyOperations(), legacy };
+  const owner = { id: 'owner', subject, role: 'operator', name: config.operator, scope: null, units: [] };
+  return { id, config, owner, member: owner, memberships: [owner], subject, version: 0, data: emptyOperations(), legacy };
 }
 
 export async function accessibleProperties(db, subject) {

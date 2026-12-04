@@ -1,14 +1,15 @@
 import { test, expect } from '@playwright/test';
 
 async function signIn(page, identity = 'owner') {
-  const phone = process.env[identity === 'owner' ? 'HOUZEY_E2E_OWNER_PHONE' : 'HOUZEY_E2E_MANAGER_PHONE'];
-  const password = process.env[identity === 'owner' ? 'HOUZEY_E2E_OWNER_PASSWORD' : 'HOUZEY_E2E_MANAGER_PASSWORD'];
+  const prefix = { owner: 'OWNER', manager: 'MANAGER', tenant: 'TENANT' }[identity];
+  const phone = process.env['HOUZEY_E2E_' + prefix + '_PHONE'];
+  const password = process.env['HOUZEY_E2E_' + prefix + '_PASSWORD'];
   if (!phone || !password) throw new Error('The isolated rehearsal credentials are missing.');
   await page.goto('/');
   await page.getByLabel('Mobile phone number').fill(phone);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: identity === 'tenant' ? 'Choose a property' : 'Today' })).toBeVisible();
 }
 
 test('account overlay stays in place and closes on outside click, Escape, Back and Forward', async ({ page }) => {
@@ -130,5 +131,106 @@ test('workspace has no page overflow at supported responsive widths', async ({ p
     }));
     expect(overflow.amount, `Unexpected horizontal page overflow at ${width}px: ${JSON.stringify(overflow.offenders)}`).toBeLessThanOrEqual(1);
     if (width === 320) await page.screenshot({ path: 'test-results/experience-slice-01/evidence/mobile-320-dashboard.png', fullPage: true });
+  }
+});
+
+test('tenant context, self-service, notices, statements and language work on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, 'tenant');
+  const noticeAlertId = await page.evaluate(async () => {
+    const workspace = await fetch('/api/v1/workspace').then(response => response.json());
+    const property = workspace.properties.find(row => row.name === 'Acacia Court');
+    const membership = property?.memberships?.find(row => row.role === 'tenant');
+    if (!property || !membership) return null;
+    const model = await fetch(`/api/v1/properties/${property.id}/operations?membership=${encodeURIComponent(membership.id)}`)
+      .then(response => response.json());
+    const notice = model.deliveries.find(row => row.title === 'Welcome to Acacia Court');
+    return workspace.alerts.find(row => row.target === notice?.id)?.id ?? null;
+  });
+  expect(noticeAlertId).toBeTruthy();
+  await page.goto('/?notice=' + encodeURIComponent(noticeAlertId));
+  await expect(page.getByRole('heading', { name: 'Acacia Court' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Notices' })).toBeVisible();
+  await expect(page.getByText('Welcome to Acacia Court')).toBeVisible();
+  await expect.poll(() => page.evaluate(async id => {
+    const workspace = await fetch('/api/v1/workspace').then(response => response.json());
+    return workspace.alerts.find(row => row.id === id)?.read;
+  }, noticeAlertId)).toBe(true);
+  await page.getByRole('button', { name: 'Rent', exact: true }).click();
+  await expect(page.locator('.ops-tenant-bottom-nav')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rent', exact: true })).toBeVisible();
+  await expect(page.locator('.ops-tenant-finance .ops-rent-balance strong')).toBeVisible();
+  await page.screenshot({ path: 'test-results/experience-slice-01/evidence/tenant-rent-mobile.png', fullPage: true });
+
+  await page.getByRole('button', { name: /Notices/ }).click();
+  await expect(page.getByRole('heading', { name: 'Notices' })).toBeVisible();
+  await expect(page.getByText('Welcome to Acacia Court')).toBeVisible();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+  await expect(page.getByText('Welcome to Acacia Court')).toHaveCount(0);
+  await expect(page.locator('.ops-receipt-list')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Statements', exact: true }).click();
+  await expect(page.locator('.ops-statement-entries')).toBeVisible();
+  await expect(page.getByLabel('Reporting month')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  await page.getByRole('button', { name: /Report a missing payment/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Report a missing payment' })).toBeVisible();
+  await page.getByLabel('Transaction reference').fill('E2E-TENANT-PAYMENT-01');
+  await page.getByLabel('Value date').fill('2026-12-02');
+  await page.getByLabel('Amount (KSh)').fill('125.00');
+  await page.getByLabel('Evidence note').fill('Automated tenant enquiry fixture.');
+  await page.getByRole('button', { name: 'Send for review' }).click();
+  await expect(page.getByRole('dialog', { name: 'Report a missing payment' })).toBeHidden();
+  await expect(page.getByText('E2E-TENANT-PAYMENT-01')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  await page.getByRole('button', { name: /Request a repair/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Request a repair' })).toBeVisible();
+  await page.getByLabel('Repair title').fill('E2E tenant repair request');
+  await page.getByRole('radio', { name: 'Urgent' }).check();
+  await page.getByLabel('Describe the problem').fill('Automated tenant workflow fixture.');
+  await page.getByRole('button', { name: 'Submit repair request' }).click();
+  await expect(page.getByRole('dialog', { name: 'Request a repair' })).toBeHidden();
+  await expect(page.getByText('E2E tenant repair request')).toBeVisible();
+
+  await page.getByLabel('Property').selectOption({ label: 'Jacaranda Court' });
+  await expect(page.getByRole('heading', { name: 'Jacaranda Court' })).toBeVisible();
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  await page.getByRole('button', { name: /Dispute a bill/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Dispute a bill' })).toBeVisible();
+  const billPicker = page.getByLabel('Outstanding bill');
+  expect(await billPicker.locator('option').count()).toBeGreaterThan(1);
+  await billPicker.selectOption({ index: 1 });
+  await page.getByLabel('Amount in dispute (KSh)').fill('10.00');
+  await page.getByLabel('Reason and evidence reference').fill('Automated dispute workflow fixture.');
+  await page.getByRole('button', { name: 'Send dispute' }).click();
+  await expect(page.getByRole('dialog', { name: 'Dispute a bill' })).toBeHidden();
+  await expect(page.getByText('Automated dispute workflow fixture.')).toBeVisible();
+
+  await page.getByRole('button', { name: /unread notifications/i }).click();
+  await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
+  await page.getByLabel('Category').selectOption('notices');
+  await expect(page.getByRole('button', { name: /Welcome to Acacia Court/ })).toBeVisible();
+  await page.getByLabel('Category').selectOption('all');
+  const markAll = page.getByRole('button', { name: 'Mark all as read' });
+  if (await markAll.isEnabled()) await markAll.click();
+  await expect.poll(() => page.evaluate(async () => {
+    const workspace = await fetch('/api/v1/workspace').then(response => response.json());
+    return workspace.alerts.some(row => !row.read);
+  })).toBe(false);
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+
+  await page.getByLabel('Language / Lugha').selectOption('sw');
+  await page.getByLabel('Property').selectOption({ label: 'Acacia Court' });
+  await expect(page.getByRole('heading', { name: 'Acacia Court' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kodi', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Taarifa', exact: true })).toBeVisible();
+
+  for (const width of [320, 360, 390, 412, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
+      .toBeLessThanOrEqual(1);
   }
 });

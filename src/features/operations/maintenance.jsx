@@ -13,8 +13,12 @@ const advance = {
   new: [['assigned', 'Assign repair']],
 };
 
-export function RepairRequest({ model, send, busy, tenant, t = value => value, saveDraft, offline }) {
-  return <CommandForm label={t('Submit repair request')} busy={busy} run={input => send('repair-create', input)} saveDraft={saveDraft} submitDisabled={offline}>
+export function RepairRequest({ model, send, busy, tenant, t = value => value, saveDraft, offline, onSuccess }) {
+  return <CommandForm label={t('Submit repair request')} busy={busy} run={async input => {
+    const result = await send('repair-create', input);
+    if (result) onSuccess?.(result);
+    return result;
+  }} saveDraft={saveDraft} submitDisabled={offline}>
     {!tenant && <Select name="unit" label={t('Unit')} items={unitOptions(model.units)} />}
     <Field name="title" label={t('Repair title')} maxLength={100} />
     <fieldset className="ops-priority-choices"><legend>{t('Priority')}</legend>
@@ -53,7 +57,7 @@ function RepairRecord({ record, model, send, busy, target, t, drafts }) {
   </details>;
 }
 
-export function Repairs({ model, send, busy, target, t = value => value, drafts, go }) {
+export function Repairs({ model, send, busy, target, t = value => value, drafts, go, hideCreate = false }) {
   const [filter, setFilter] = useState('open');
   const tenant = model.role === 'tenant';
   const field = model.role === 'caretaker';
@@ -61,7 +65,7 @@ export function Repairs({ model, send, busy, target, t = value => value, drafts,
   const manager = ['operator', 'manager'].includes(model.role);
   return <div className="stack">
     <Panel title={t(tenant ? 'Your repair requests' : field ? 'Assigned jobs' : 'Repairs')} subtitle={tenant ? undefined : t('Open a job to see its work and handover history.')}>
-      {(tenant || model.units.length > 0) && <Reveal label={t('Request a repair')} id="new-repair"><RepairRequest model={model} send={send} busy={busy} tenant={tenant} t={t} offline={drafts?.online === false}
+      {(tenant || model.units.length > 0) && !hideCreate && <Reveal label={t('Request a repair')} id="new-repair"><RepairRequest model={model} send={send} busy={busy} tenant={tenant} t={t} offline={drafts?.online === false}
         saveDraft={field && drafts ? input => drafts.save('repair-create', input) : undefined} /></Reveal>}
       <TabBar label={t('Show repairs')} items={[{ id: 'open', label: t('Open') }, { id: 'closed', label: t('Closed') }, { id: 'all', label: t('All') }]} active={filter} onChange={setFilter} />
       {selected.map(record => <RepairRecord key={record.id} model={model} record={record} send={send} busy={busy} target={target} t={t} drafts={drafts} />)}

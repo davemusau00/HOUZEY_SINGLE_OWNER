@@ -170,6 +170,23 @@ export const guides = [
     keywords: 'access grant invite onboarding roles owner tenant estate caretaker field staff reviewer account',
   },
   {
+    id: 'tenant-portal', version: 1, target: 'ops-portal', title: 'Use your tenant portal',
+    summary: 'Check verified rent, find receipts and statements, read notices and contact the property team.',
+    who: 'A tenant with an active tenancy grant.',
+    prepare: 'Sign in with your own verified HOUZEY account. If the property or tenancy is wrong, ask the property operator to correct your access.',
+    steps: [
+      'Open Rent to see the server-confirmed amount due, the next bill deadline and progress from verified rent or utility allocations. A payment claim or an adjustment is not shown as a verified payment.',
+      'Open History for verified receipts. Payment enquiries and disputes appear with their own review status; they are not receipts. Use the period selector to narrow the list.',
+      'Open Statements and choose a reporting month to review or print the available statement. A statement only appears when there is verified activity or an approved close for that period.',
+      'Open Notices to read messages delivered to your tenant account. Bulk SMS is a separate provider service and may not be enabled.',
+      'Use Help to submit a repair request, report a missing payment or dispute a bill. Follow the saved status and reply below your request.',
+    ],
+    saved: 'Your interface language is saved to your account. Repairs, payment enquiries and disputes are saved to the authorised tenancy and reviewed by property staff.',
+    evidence: 'Find a verified receipt under History, a statement under Statements, a notice under Notices, and request status under Help.',
+    check: 'Only verified allocations change the confirmed balance. If a bill is disputed, its disputed portion remains visible while finance reviews it.',
+    keywords: 'tenant portal rent balance bill due countdown history receipt statement notices help repair dispute payment enquiry language kiswahili',
+  },
+  {
     id: 'password-recovery', version: 1, target: 'password-recovery', title: 'Review a phone account reset request',
     summary: 'Verify the account holder and issue a short-lived, single-use link.',
     who: 'The workspace owner or designated technical administrator reviews the request.',
@@ -389,6 +406,7 @@ export const faqs = [
   { question: 'Why won’t my close approve?', answer: 'Check each Reconciliation blocker and verify that both account differences are zero, PayBill is cleared and the reviewer can approve.', guide: 'resolve-reconciliation' },
   { question: 'Where do I find the original file or a receipt?', answer: 'Open Search workspace or Evidence and activity for CSVs. Receipts issued through Verify and allocate payments appear immediately under Bills and receipts.', guide: 'verify-daily-payment' },
   { question: 'Where do I find units and tenancies?', answer: 'Open a property in Properties. Select Manage units and tenancies to edit the property register or import the issued rent roll.', guide: 'manage-tenancies' },
+  { question: 'Where are my tenant receipts and statements?', answer: 'In your property portal, open History for verified receipts and Statements for a reporting-period statement. Payment enquiries and disputes have separate review status.', guide: 'tenant-portal' },
   { question: 'How do I open the following month?', answer: 'From the latest approved book, select Start next month and review the opening figures against its approved statement.', guide: 'start-next-month' },
 ];
 

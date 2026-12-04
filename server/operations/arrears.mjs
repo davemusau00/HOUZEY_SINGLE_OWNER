@@ -17,9 +17,15 @@ export async function arrearsView(db, ctx) {
   const { role, scope } = ctx.member;
   if (role !== 'tenant' && !moneyRoles.includes(role)) return null;
   const { bills } = await arrearsPosition(db, ctx.id);
-  const disputes = (ctx.data.disputes ?? []).filter(row => role !== 'tenant' || row.tenancy === scope);
+  const scopedDisputes = (ctx.data.disputes ?? []).filter(row => role !== 'tenant' || row.tenancy === scope);
+  const disputes = scopedDisputes.map(row => role === 'tenant' ? ({
+    ...row, review: row.review && { at: row.review.at, note: row.review.note },
+    history: (row.history ?? [{ status: 'open', at: row.at }, ...(row.review ? [{ status: row.status, at: row.review.at, note: row.review.note }] : [])])
+      .map(({ status, at, note }) => ({ status, at, note })),
+  }) : row);
   const today = todayInKenya();
-  return { disputes, bills: bills.filter(row => role === 'tenant' ? row.tenancy === scope : row.due < today)
+  return { disputes, disputedTotal: scopedDisputes.filter(row => row.status === 'open').reduce((sum, row) => sum + row.amount, 0),
+    bills: bills.filter(row => role === 'tenant' ? row.tenancy === scope : row.due < today)
     .map(row => ({ id: row.id, due: row.due, amount: row.rent + row.water, unit: [row.block, row.code].filter(Boolean).join(' / '),
       disputed: Math.min(row.rent + row.water, disputedAmount(disputes, row.id)),
       reminded: (ctx.data.reminders ?? []).some(nudge => nudge.bill === row.id && nudge.day === today) })) };
@@ -36,6 +42,7 @@ export async function applyArrears(db, ctx, action, input, at, emit, tenants, fi
     requireInput(['resolved', 'rejected'].includes(input.decision), 'Choose resolved or rejected.');
     dispute.status = input.decision;
     dispute.review = { at, by: member.name, note: text(input.note, 'a resolution the tenant can read', 320) };
+    (dispute.history ??= [{ status: 'open', at: dispute.at, by: '' }]).push({ status: dispute.status, at, by: member.name, note: dispute.review.note });
     emit(tenants(dispute.tenancy), 'Bill dispute reviewed', 'portal', dispute.id);
     return { summary: 'Bill dispute ' + dispute.status, target: dispute.id };
   }
@@ -52,7 +59,7 @@ export async function applyArrears(db, ctx, action, input, at, emit, tenants, fi
     const amount = integer(input.amount, 'the amount under dispute');
     requireInput(amount > 0 && amount <= available, 'Choose an amount within the remaining undisputed balance.');
     const dispute = { id: crypto.randomUUID(), bill: bill.id, tenancy: bill.tenancy, amount, at, status: 'open',
-      note: text(input.note, 'a reason and evidence reference', 320) };
+      note: text(input.note, 'a reason and evidence reference', 320), history: [{ status: 'open', at, by: member.name }] };
     disputes.push(dispute);
     emit(finance, 'Bill dispute awaiting review', 'payments', dispute.id);
     return { summary: 'Bill dispute submitted', target: dispute.id, bookVersion };

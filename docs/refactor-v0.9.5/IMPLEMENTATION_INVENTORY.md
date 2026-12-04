@@ -1,0 +1,42 @@
+# Implementation inventory and slice map
+
+**Baseline:** branch `refactor/v0.9.5-experience`, source commit `4e508d754c28810f0f731b28726ef1cd23e8e7ca`, revalidated on 4 December 2026. Update this inventory at each slice boundary. Status describes evidence in the checkout, not production acceptance.
+
+## Route and workflow inventory
+
+| Area | Current implementation | Status and gap carried into the plan |
+| --- | --- | --- |
+| Sign-in, account recovery, invitation and account administration | `src/features/auth/*`, `server/auth/*`, `src/App.jsx` | Working server-backed flows. Privileged MFA and physical-device acceptance are deferred external/release gates; do not weaken existing session and grant checks. |
+| Shared shell and account overlays | `src/App.jsx`, `src/shell/AccountMenu.jsx`, `src/shell/useShellOverlay.js`, `src/shell/overlay-history.mjs` | Slice 01 overlay contract retained. Slice 02 adds explicit mixed membership routing and tenant notice destinations; Edge covers account dismissal and portal entry. Focus restoration, real session expiry and mobile-device Back remain open. |
+| Owner dashboard and work queue | `src/features/operations/portfolio.jsx`, `src/features/work-queue.jsx`, `server/operations/workspace.mjs`, `server/operations/portfolio.mjs` | Server-scoped work counts and due buckets remain. Slice 03 adds proof-aware 12-month trend, metric definitions, operational due summary and metadata-driven unit heatmap with role-limited payment state; Slice 03 is still under review. |
+| Properties, units, leases and tenant access | `src/features/properties.jsx`, `src/features/operations/{portfolio,register,census}.jsx`, `server/operations/{register,census,access}.mjs` | Persistent, scoped workflows remain. Mixed role and multiple-tenancy memberships require explicit membership selection on server reads and writes; revoked or unavailable scope is rejected. Live account recovery and broad long-list usability remain open. |
+| Billing, payment evidence, receipts, reconciliation, close, expenses | `src/features/books/*`, `src/features/operations/{billing,collections,expenses}.jsx`, `server/books/*` | Existing finance capabilities and regression suite retained. Never change financial behavior as part of visual work without owner review. |
+| Tenant Rent, History, Statements and Help | `src/features/operations/portal.jsx`, `server/operations/{workspace,book-data,arrears}.mjs`, `src/ui/DueIntelligence.jsx` | Slice 02 implements server-projected due countdown/payment progress, expanded outstanding bills, receipt and enquiry separation, period statements, self-service request actions, status histories, notice center/deep links, account-level language and four-item mobile navigation. Automated flows pass; physical-device/accessibility and owner/tenant acceptance remain open. |
+| Repair requests and status | `src/features/operations/maintenance.jsx`, `server/operations/actions.mjs` | Persisted `normal` / `urgent` choices and role-scoped updates remain; tenant request and status workflow is covered in Edge rehearsal. Attachment on a real device and full error/input-retention review remain open. |
+| Payment enquiries and disputes | `src/features/operations/communications.jsx`, `src/features/operations/arrears.jsx`, `server/operations/{actions,arrears}.mjs` | Persisted and role-scoped; finance verification remains separate from tenant claims. Improve status/history navigation and error retention; preserve server amount and book-version checks. |
+| Notices, team messages and push | `src/features/operations/communications.jsx`, `src/App.jsx`, `server/operations/{actions,workspace}.mjs`, `server/push/*`, `src/lib/message-notifications.mjs` | Individual notices, team threads, per-device push and opaque links remain. Slice 02 adds explicit tenant notice navigation and server-backed mark-all-read. Slice 04 private campaigns/analytics and live SMS are not implemented; live device delivery remains external acceptance. |
+| Collection reminders | `src/features/operations/arrears.jsx`, `server/operations/arrears.mjs` | Manual overdue reminder rechecks bill, dispute, recipient and book revision with a same-bill/day guard. Slice 04 is expected to add audited promise follow-up and disabled-by-default reminder policy; no scheduler is claimed. |
+| Owner and caretaker operations | `src/features/operations/{portal,checklists,readings,expenses,maintenance,drafts}.jsx`, `server/operations/*` | Checklists, readings, repairs, expense requests and offline drafts remain scoped and persistent. Slice 03 dashboard summaries are implemented locally; caretaker handover, offline conflict/retry and device acceptance remain open. |
+| Reporting and exports | `src/features/operations/portfolio.jsx`, `server/operations/portfolio.mjs`, `src/features/documents.jsx`, `src/ui/Analytics.jsx` | Existing scoped reports and CSV/print remain. Slice 03 adds shared chart states/tables, proof-aware gaps, daily receipt movement, metric definitions, heatmap and read-only drilldowns; full report-by-report reconciliation and assistive-technology review remain open. |
+| Settings and integrations | `src/features/operations/{integrations,collections}.jsx`, `src/features/operations/OperationsPage.jsx` | KCB onboarding/configuration and two-channel manual collection setup exist. Real KCB adapter endpoints, credentials and SMS remain disabled pending approved provider contracts. |
+| Help, search and procedures | `src/features/books/{HelpCenter,SearchDialog,ProcedurePanel}.jsx`, `server/learning.mjs`, `server/search.mjs` | Existing authored/help/search functionality retained. Update contextual paths and help articles for implemented tenant, notification and reporting flows. |
+| PWA and offline | `public/*`, `src/lib/field-drafts.js`, `server/worker.mjs`, `tests/pwa.test.mjs` | App shell and scoped field drafts remain; private API responses are not cached. Slice 02 notice links pass isolated cold-route checks. Installed-device sync, Android/iOS focus/keyboard, actual push opt-in and revocation cleanup remain unverified. |
+
+## Existing persistence and safety contracts
+
+- Node/React/Vite and SQLite remain the supported architecture. Schema files are additive versions `0000`–`0007`; current operation-domain records are revisioned JSON per property with idempotency/audit rows, and message push has a durable outbox.
+- Operation mutations go through `propertyContext`, role checks and `updateOperations`; property version and mutation idempotency are checked before commit. Tenant visibility is server-filtered in `operationView`.
+- Payment balances, allocations, receipts and statements come from the existing book/accounting projection. Browser state is not the financial authority.
+- Push payloads use generic copy and an opaque authorised alert ID. SMS, KCB automation, scheduled dispatch and real-device support are not established by local tests.
+- No source route is classified preview-only solely because the reference pack proposes a new visual design. Fictional fixtures are confined to tests/rehearsals.
+
+## Slice dependency order and IDs
+
+1. **S02 Experience / tenant:** locally implemented and verified (`SLICE_02_EVIDENCE.md`); acceptance rows remain Partial or Not run where device/error/accessibility criteria are open.
+2. **S03 Insights / operations:** implemented in the current working tree; integrated verification passes, but code review and its separate commit remain pending.
+3. **S04 Connect / collections:** next; implement auditable scoped campaigns and reminder/promise workflows without enabling unconfigured SMS or scheduling.
+4. **S05 release candidate:** after Slice 04; resolve cross-surface issues, complete evidence/package/handoff. No production deployment, merge, Nginx, DNS or live provider action is part of this branch work.
+
+## Deviations and external gates
+
+The proposed plan mentions React/TypeScript/PostgreSQL in its generic future architecture, while this repository is a coherent JavaScript/SQLite application and the handoff explicitly says not to replace it. SQLite remains the implementation target. The repository has no verified scheduler or approved SMS integration, so those capabilities stay visibly disabled. Real Android/iOS, KCB, SMS, physical printers, owner/tenant sign-off, production backup restore and two real month closes cannot be proven from this workstation and remain explicit release gates.

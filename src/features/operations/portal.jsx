@@ -1,14 +1,15 @@
-import { useRef, useState } from 'react';
-import { ArrearsDesk } from './arrears.jsx';
-import { Button, Icon, Tag } from '../../components.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { ArrearsDesk, DisputeForm } from './arrears.jsx';
+import { Button, Icon, Modal, Tag } from '../../components.jsx';
 import { covers, roles, todayInKenya, unitName } from '../../../shared/operations.mjs';
 import { dayLabel, kes, periodLabel } from '../../lib/format.mjs';
 import { useFieldDrafts } from '../../lib/field-drafts.js';
-import { Enquiries, Inbox } from './communications.jsx';
+import { BillStatusCard, FinancialStateLegend, OutstandingBillList } from '../../ui/DueIntelligence.jsx';
+import { Enquiries, EnquiryForm, Inbox } from './communications.jsx';
 import { SpendingRequests } from './expenses.jsx';
 import { DraftTray } from './drafts.jsx';
-import { MoneyMetrics, Panel, Reveal, Table } from './forms.jsx';
-import { Repairs } from './maintenance.jsx';
+import { MoneyMetrics, Panel, Reveal, Select, Table } from './forms.jsx';
+import { RepairRequest, Repairs } from './maintenance.jsx';
 import { ReceiptActions, tenantStatement } from '../documents.jsx';
 import { downloadCSV } from '../../lib/download.mjs';
 import './tenant-navigation.css';
@@ -39,6 +40,40 @@ const swahili = {
   'Amount (KSh)': 'Kiasi (KSh)', 'Evidence note': 'Maelezo ya ushahidi', 'Awaiting review': 'Inasubiri ukaguzi',
   'Verified': 'Imethibitishwa', 'Unconfirmed': 'Haijathibitishwa', 'Verified receipt': 'Risiti iliyothibitishwa',
   'No payment enquiries in this view.': 'Hakuna maswali ya malipo hapa.',
+  'Notices': 'Taarifa', 'Bill amount': 'Kiasi cha bili', 'Current balance': 'Salio la sasa',
+  'Paid through verified allocation': 'Imelipwa kupitia mgao uliothibitishwa',
+  'No amount currently due; an adjustment or credit may apply.': 'Hakuna kiasi kinachodaiwa kwa sasa; marekebisho au salio la ziada linaweza kutumika.',
+  'Other outstanding bills': 'Bili nyingine ambazo hazijalipwa',
+  'Due date or balance unavailable': 'Tarehe ya mwisho au salio halipatikani', 'Overdue': 'Muda umepita',
+  'Due today': 'Inadaiwa leo', 'Due soon': 'Inakaribia kulipwa', 'Partially paid': 'Imelipwa kwa sehemu',
+  'days': 'siku', 'days left': 'siku zimebaki', 'days until due': 'siku hadi mwisho',
+  'Verified payment applied': 'Malipo yaliyothibitishwa na kutumika',
+  'of this bill covered by verified receipts': 'ya bili hii imefunikwa na risiti zilizothibitishwa',
+  'Verified payment progress is unavailable.': 'Maendeleo ya malipo yaliyothibitishwa hayapatikani.',
+  'Time to due date is unavailable.': 'Muda hadi tarehe ya mwisho haupatikani.',
+  'Time elapsed in billing period': 'Muda uliopita wa kipindi cha bili', 'Issued': 'Imetolewa', 'Due': 'Mwisho',
+  'How to read these payment states': 'Jinsi ya kuelewa hali hizi za malipo',
+  'Verified payment': 'Malipo yaliyothibitishwa', 'a receipt allocated to this bill after review.': 'risiti iliyotumika kwa bili hii baada ya ukaguzi.',
+  'a reported payment claim awaiting review; it does not reduce your balance.': 'taarifa ya malipo inayosubiri ukaguzi; haipunguzi salio lako.',
+  'Disputed': 'Inayopingwa', 'an amount under review; it remains separate from verified payments.': 'kiasi kinachokaguliwa; kimewekwa tofauti na malipo yaliyothibitishwa.',
+  'Adjustment or credit': 'Marekebisho au salio la ziada', 'a reviewed balance change that is not a payment.': 'mabadiliko ya salio yaliyokaguliwa ambayo si malipo.',
+  'All periods': 'Vipindi vyote', 'No entries in this period.': 'Hakuna miamala katika kipindi hiki.',
+  'Approved monthly statement': 'Taarifa ya mwezi iliyoidhinishwa', 'Reporting month': 'Mwezi wa taarifa',
+  'No approved monthly statement is available for this period.': 'Hakuna taarifa ya mwezi iliyoidhinishwa kwa kipindi hiki.',
+  'Next bill to follow': 'Bili inayofuata kufuatiliwa',
+  'Payment reports': 'Taarifa za malipo', 'Status': 'Hali', 'Reported payment': 'Malipo yaliyoripotiwa',
+  'No payment reports.': 'Hakuna taarifa za malipo.', 'View notices': 'Tazama taarifa',
+  'No outstanding issued bills.': 'Hakuna bili zilizotolewa ambazo hazijalipwa.',
+  'Current verified position is unavailable.': 'Hali ya sasa iliyothibitishwa haipatikani.', 'As of': 'Hadi tarehe',
+  'Payment enquiries awaiting review do not change your verified balance.': 'Maswali ya malipo yanayosubiri ukaguzi hayabadili salio lako lililothibitishwa.',
+  'Recent notices': 'Taarifa za hivi karibuni', 'Verification status': 'Hali ya uthibitishaji',
+  'Opening balance': 'Salio la mwanzo', 'Verified applied to period charges': 'Malipo yaliyothibitishwa kwa tozo za kipindi',
+  'Statement entries': 'Miamala ya taarifa', 'No outstanding undisputed bills are available.': 'Hakuna bili zisizopingwa zinazopatikana.',
+  'Most recent bill': 'Bili ya hivi karibuni', 'Disputed amount': 'Kiasi kinachopingwa',
+  'Help and support': 'Msaada', 'Choose a request type. Your submitted requests and their current status appear below.': 'Chagua aina ya ombi. Maombi uliyotuma na hali yake ya sasa yanaonekana hapa chini.',
+  'Report a property or unit issue.': 'Ripoti tatizo la jengo au chumba.',
+  'Submit a transaction for finance review.': 'Wasilisha muamala ili ukaguliwe na fedha.',
+  'Ask the team to review an eligible bill amount.': 'Omba timu ikague kiasi cha bili kinachostahili.',
   'Your repair requests': 'Maombi yako ya matengenezo', 'Assigned jobs': 'Kazi ulizopewa', 'Request a repair': 'Omba matengenezo',
   'Repair title': 'Kichwa cha ombi', 'Priority': 'Kipaumbele', 'Normal': 'Kawaida', 'Urgent': 'Dharura',
   'Describe the problem': 'Eleza tatizo', 'Submit repair request': 'Tuma ombi la matengenezo',
@@ -79,9 +114,10 @@ const tenantSections = [
   ['Statements', 'Statements', 'document'],
   ['Help', 'Help', 'help'],
 ];
+const tenantDesktopSections = [...tenantSections, ['Notices', 'Notices', 'bell']];
 
 function TenantTabs({ active, change, t, mobile }) {
-  const buttons = withIcons => tenantSections.map(([id, label, icon]) =>
+  const buttons = (sections, withIcons) => sections.map(([id, label, icon]) =>
     <button type="button" key={id} className={id === active ? 'active' : undefined}
       aria-current={id === active ? 'page' : undefined} onClick={() => change(id)}>
       {withIcons && <Icon name={icon} />}
@@ -89,19 +125,39 @@ function TenantTabs({ active, change, t, mobile }) {
     </button>);
   return <>
     <nav className={'tabs ops-portal-tabs' + (mobile ? ' ops-tenant-tabs--with-bottom-nav' : '')} aria-label={t('Tenant portal')}>
-      {buttons(false)}
+      {buttons(tenantDesktopSections, false)}
     </nav>
     {mobile && <nav className="pilot-bottom-nav ops-tenant-bottom-nav" aria-label={t('Tenant portal')}>
-      {buttons(true)}
+      {buttons(tenantSections, true)}
     </nav>}
   </>;
 }
 
-function Tenant({ model, tab, send, busy, target, t, locale, print, change }) {
+function Tenant({ model, tab, send, busy, target, t, locale, print, change, help }) {
   const [copied, setCopied] = useState(false);
+  const [statementPeriod, setStatementPeriod] = useState(model.finance.statements?.[0]?.period ?? 'all');
+  const [historyPeriod, setHistoryPeriod] = useState('all');
+  const [helpAction, setHelpAction] = useState(null);
   const lease = model.tenancies[0];
   const term = lease?.terms.find(term => covers(term, todayInKenya())) ?? lease?.terms.at(-1);
   const { bills, receipts, position } = model.finance;
+  const asOf = position?.asOf;
+  const outstandingBills = bills.filter(row => Number.isSafeInteger(row.balance) && row.balance > 0);
+  const overdueBills = outstandingBills.filter(row => row.due && asOf && row.due < asOf)
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const nextBill = overdueBills[0] ?? [...outstandingBills].sort((a, b) => (a.due ?? '9999-12-31').localeCompare(b.due ?? '9999-12-31'))[0];
+  const adjustedBill = bills.find(row => row.balance === 0 && row.verifiedApplied < row.amount);
+  const featuredBill = nextBill ?? adjustedBill;
+  const statementPeriods = [...new Set([
+    ...(model.finance.statements ?? []).map(row => row.period), ...bills.map(row => row.period),
+    ...receipts.map(row => row.date?.slice(0, 7)).filter(Boolean), ...(model.finance.opening ?? []).map(row => row.date?.slice(0, 7)).filter(Boolean),
+  ])].sort((a, b) => b.localeCompare(a));
+  const historyReceipts = receipts.filter(row => historyPeriod === 'all' || row.date?.slice(0, 7) === historyPeriod);
+  useEffect(() => {
+    if (target === 'new-repair') setHelpAction('repair');
+    else if (target === 'new-payment') setHelpAction('payment');
+    else if (target === 'new-dispute') setHelpAction('dispute');
+  }, [target]);
   const instructions = (locale === 'sw' ? model.settings.instructionsSw : model.settings.instructions) || model.settings.instructions;
   const destination = model.collection.destination;
   const structured = model.collection.configured;
@@ -114,44 +170,137 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change }) {
       [t('Rent'), bill.rent], [t('Utilities'), bill.water], ...(bill.billingDetail ? [[t('Calculation'), bill.billingDetail]] : []),
       [t('Amount'), bill.amount], [t('Balance'), bill.balance ?? t('Pending')]],
   });
+  if (tab === 'Notices') return <Panel title={t('Notices')}>
+    {[...model.deliveries].sort((a, b) => b.at.localeCompare(a.at)).map(row => <Reveal key={row.id} label={row.title} id={row.id}>
+      <p>{row.body}</p><small>{dayLabel(row.at)}</small></Reveal>)}
+    {!model.deliveries.length && <p className="muted">{t('No notices yet.')}</p>}
+  </Panel>;
   if (tab === 'Help') return <div className="stack">
-    <Repairs model={model} target={target} send={send} busy={busy} t={t} />
-    <Enquiries model={model} target={target} send={send} busy={busy} t={t} print={print} />
-    <ArrearsDesk model={model} target={target} send={send} busy={busy} t={t} />
+    <Panel title={t('Help and support')} subtitle={t('Choose a request type. Your submitted requests and their current status appear below.')}>
+      {help && <Button tone="ghost" icon="help" onClick={() => help('tenant-portal', 'ops-portal')}>Read the tenant portal guide</Button>}
+      <div className="ops-help-actions">
+        <button type="button" onClick={() => setHelpAction('repair')}><strong>{t('Request a repair')}</strong><span>{t('Report a property or unit issue.')}</span></button>
+        <button type="button" onClick={() => setHelpAction('payment')}><strong>{t('Report a missing payment')}</strong><span>{t('Submit a transaction for finance review.')}</span></button>
+        <button type="button" onClick={() => setHelpAction('dispute')}><strong>{t('Dispute a bill')}</strong><span>{t('Ask the team to review an eligible bill amount.')}</span></button>
+      </div>
+    </Panel>
+    <Repairs model={model} target={target} send={send} busy={busy} t={t} hideCreate />
+    <Enquiries model={model} target={target} send={send} busy={busy} t={t} print={print} hideCreate />
+    <ArrearsDesk model={model} target={target} send={send} busy={busy} t={t} hideCreate />
+    {helpAction && <Modal title={t(helpAction === 'repair' ? 'Request a repair' : helpAction === 'payment' ? 'Report a missing payment' : 'Dispute a bill')}
+      icon={helpAction === 'repair' ? 'wrench' : helpAction === 'payment' ? 'receipt' : 'alert'} drawer
+      onClose={() => { setHelpAction(null); change('Help'); }}>
+      {helpAction === 'repair' && <RepairRequest model={model} send={send} busy={busy} tenant t={t}
+        onSuccess={result => { setHelpAction(null); change('Help', result.target); }} />}
+      {helpAction === 'payment' && <EnquiryForm model={model} send={send} busy={busy} tenant t={t}
+        onSuccess={result => { setHelpAction(null); change('Help', result.target); }} />}
+      {helpAction === 'dispute' && <DisputeForm model={model} send={send} busy={busy} t={t}
+        onSuccess={result => { setHelpAction(null); change('Help', result.target); }} />}
+    </Modal>}
   </div>;
   if (tab === 'Statements') {
     const statement = tenantStatement(lease?.name, model.property, model.finance, t);
-    return <Panel title={statement.title} subtitle={statement.status + (statement.date ? ' · ' + statement.date : '')}>
-      <MoneyMetrics values={statement.rows.filter(([, value]) => typeof value === 'number' || value === null)} />
+    const snapshot = model.finance.statements?.find(row => row.period === statementPeriod);
+    const entries = statement.entries.filter(row => statementPeriod === 'all' || row.date?.slice(0, 7) === statementPeriod);
+    const summaryValues = snapshot ? [[t('Opening balance'), snapshot.openingBalance], [t('Issued bills'), snapshot.billed],
+      [t('Verified applied to period charges'), snapshot.verifiedApplied], [t('Verified receipts'), snapshot.received],
+      [t('Verified amount due'), snapshot.due], [t('Deposit held'), snapshot.deposit], [t('Credit held'), snapshot.credit]]
+      : statementPeriod === 'all' ? statement.rows.filter(([, value]) => typeof value === 'number' || value === null) : [];
+    const tableRows = entries.map(row => [row.id, dayLabel(row.date), row.description, row.id,
+      row.debit ?? '—', row.credit ?? '—']);
+    const printable = { ...statement, id: snapshot?.statementId ?? (statementPeriod === 'all' ? statement.id : periodLabel(statementPeriod)),
+      date: dayLabel(snapshot?.approvedAt ?? position?.asOf), status: snapshot ? t('Approved monthly statement') : statement.status,
+      rows: summaryValues, table: { labels: statement.table.labels, rows: tableRows } };
+    return <div className="stack">
+      <Select label={t('Reporting month')} items={[[ 'all', t('All periods') ], ...statementPeriods.map(period => [period, periodLabel(period)])]}
+        placeholder={null} value={statementPeriod} onChange={event => setStatementPeriod(event.target.value)} />
+      <Panel title={statement.title} subtitle={(snapshot ? t('Approved monthly statement') + ' · ' + dayLabel(snapshot.approvedAt) : statement.status)} className="ops-tenant-statement">
+      {summaryValues.length > 0 ? <MoneyMetrics values={summaryValues} /> : <p className="muted">{t('No approved monthly statement is available for this period.')}</p>}
       <div className="inline">
-        <Button icon="download" disabled={!statement.entries.length} onClick={() => downloadCSV('houzey-tenant-statement.csv',
+        <Button icon="download" disabled={!entries.length} onClick={() => downloadCSV('houzey-tenant-statement.csv',
           ['Date', 'Type', 'Reference', 'Charge or reversal (KES minor)', 'Payment (KES minor)'],
-          statement.entries.map(row => [row.date, row.description, row.id, row.debit ?? '', row.credit ?? '']))}>{t('Download CSV')}</Button>
-        <Button icon="print" onClick={() => print(statement)} disabled={!statement.entries.length}>{t('Print statement')}</Button>
+          entries.map(row => [row.date, row.description, row.id, row.debit ?? '', row.credit ?? '']))}>{t('Download CSV')}</Button>
+        <Button icon="print" onClick={() => print(printable)} disabled={!entries.length}>{t('Print statement')}</Button>
       </div>
       <Table title={statement.title} labels={statement.table.labels} linkRows
-        rows={statement.table.rows.map(([id, date, type, reference, debit, credit]) =>
+        empty={t('No entries in this period.')}
+        rows={tableRows.map(([id, date, type, reference, debit, credit]) =>
           ['finance-' + id, date, type, reference, typeof debit === 'number' ? kes(debit) : debit, typeof credit === 'number' ? kes(credit) : credit])} />
-    </Panel>;
+      <ol className="ops-statement-entries" aria-label={t('Statement entries')}>
+        {entries.map(row => <li key={row.id} id={'statement-' + row.id}>
+          <div className="ops-statement-entry-heading"><strong>{row.description}</strong><span>{dayLabel(row.date)}</span></div>
+          <span className="wrap-anywhere">{t('Reference')}: {row.id}</span>
+          <div className="ops-statement-entry-values"><span>{t('Charge or reversal')} <strong>{row.debit == null ? '—' : kes(row.debit)}</strong></span>
+            <span>{t('Payment')} <strong>{row.credit == null ? '—' : kes(row.credit)}</strong></span></div>
+        </li>)}
+      </ol>
+      </Panel>
+    </div>;
   }
   if (tab === 'History') return <div className="stack">
-    <Panel title={t('History')}>
-      <Table title={t('History')} linkRows labels={[t('Receipt'), t('Date'), t('Channel'), t('Amount'), t('Activity')]} empty={t('No approved receipts yet.')}
-        rows={receipts.map(row => ['finance-' + row.id, row.id + (row.reversed ? ' · ' + t('Reversed') : row.reversedAmount ? ' · ' + t('Partially reversed') : ''), dayLabel(row.date),
-          row.destination?.label ?? (row.rail === 'bank' ? t('Bank') : 'M-PESA PayBill'), kes(row.amount),
+    <Select label={t('Reporting month')} items={[[ 'all', t('All periods') ], ...statementPeriods.map(period => [period, periodLabel(period)])]}
+      placeholder={null} value={historyPeriod} onChange={event => setHistoryPeriod(event.target.value)} />
+    <Panel title={t('History')} className="ops-tenant-history">
+      <div className="ops-receipt-list">
+        {historyReceipts.map(row => <article key={row.id} className="ops-receipt-card">
+          <header><div><strong>{row.id}</strong><small>{dayLabel(row.date)} · {t('Verified')}{row.reversed ? ' · ' + t('Reversed') : row.reversedAmount ? ' · ' + t('Partially reversed') : ''}</small></div>
+            <strong>{kes(row.amount)}</strong></header>
+          <p className="wrap-anywhere"><span>{t('Reference')}</span> {row.key ?? '—'}</p>
+          <p><span>{t('Channel')}</span> {row.destination?.label ?? (row.rail === 'bank' ? t('Bank') : 'M-PESA PayBill')}</p>
+          {row.reversedAmount > 0 && <p className="muted">{t('Amount reversed')}: {kes(row.reversedAmount)}</p>}
+          <ReceiptActions propertyId={model.id} bookId={row.bookId} receiptId={row.id} print={print} t={t} />
+        </article>)}
+        {!historyReceipts.length && <p className="muted">{t('No approved receipts yet.')}</p>}
+      </div>
+      <div className="ops-receipt-table"><Table title={t('History')} linkRows labels={[t('Receipt'), t('Date'), t('Reference'), t('Channel'), t('Amount'), t('Verification status'), t('Activity')]}
+        empty={t('No approved receipts yet.')}
+        rows={historyReceipts.map(row => ['finance-' + row.id, row.id + (row.reversed ? ' · ' + t('Reversed') : row.reversedAmount ? ' · ' + t('Partially reversed') : ''), dayLabel(row.date),
+          row.key ?? '—', row.destination?.label ?? (row.rail === 'bank' ? t('Bank') : 'M-PESA PayBill'), kes(row.amount),
+          t('Verified'),
           <ReceiptActions propertyId={model.id} bookId={row.bookId} receiptId={row.id} print={print} t={t} />])} />
+      </div>
     </Panel>
-    <Panel title={t('Tenant notices')}>{model.deliveries.map(row => <Reveal key={row.id} label={row.title} id={row.id}>
-      <p>{row.body}</p><small>{dayLabel(row.at)}</small></Reveal>)}
-      {!model.deliveries.length && <p className="muted">{t('No notices yet.')}</p>}</Panel>
+    <Panel title={t('Payment reports')}>
+      <Table title={t('Payment reports')} labels={[t('Reported payment'), t('Date'), t('Amount'), t('Status')]}
+        empty={t('No payment reports.')}
+        rows={model.enquiries.map(row => ['finance-' + row.id, row.reference, dayLabel(row.date), kes(row.amount), t(row.status === 'new' ? 'Awaiting review' : row.status === 'verified' ? 'Verified' : 'Unconfirmed')])} />
+    </Panel>
   </div>;
+  const unit = model.units.find(row => row.id === lease?.unit);
+  const newestNotices = [...model.deliveries].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 2);
   return <div className="stack">
-    <Panel title={t('Rent and payments')} subtitle={position ? periodLabel(position.period) + ' · ' + t(position.source === 'closed' ? 'Approved close' : 'Verified activity') : undefined}>
-      <MoneyMetrics values={[[t('Verified amount due'), position?.due], [t('Deposit held'), position?.deposit], [t('Credit held'), position?.credit]]} />
+    <Panel title={t('Rent and payments')} className="ops-tenant-finance" subtitle={position ? periodLabel(position.period) + ' · ' + t(position.source === 'closed' ? 'Approved close' : 'Verified activity') : undefined}>
+      <p className="ops-tenant-context">{unit ? unitName(unit) : ''}{term?.reference ? ' · ' + t('Collection reference') + ' ' + term.reference : ''}</p>
+      {position ? <>
+        <div className="ops-rent-balance"><span>{t('Verified amount due')}</span><strong>{kes(position.due)}</strong><small>{t('As of')} {dayLabel(position.asOf)}</small></div>
+        <div className="ops-rent-supporting">
+          <div><span>{t('Deposit held')}</span><strong>{kes(position.deposit)}</strong></div>
+          <div><span>{t('Credit held')}</span><strong>{kes(position.credit)}</strong></div>
+        </div>
+      </> : <p className="ops-rent-unavailable">{bills.length ? t('Current verified position is unavailable.') : t('No bills have been issued.')}</p>}
+      {featuredBill ? <div className="stack-tight"><h3>{t(nextBill ? 'Next bill to follow' : 'Most recent bill')}</h3>
+        <BillStatusCard bill={{ ...featuredBill, disputed: model.arrears?.bills.find(row => row.id === featuredBill.id)?.disputed ?? 0 }} asOf={asOf} t={t} /></div>
+        : bills.length > 0 && <p className="ops-rent-settled">{t('No outstanding issued bills.')}</p>}
+      <OutstandingBillList bills={outstandingBills.filter(row => row.id !== featuredBill?.id).map(row => ({
+        ...row, disputed: model.arrears?.bills.find(item => item.id === row.id)?.disputed ?? 0,
+      }))} asOf={asOf} t={t} />
+      <FinancialStateLegend t={t} />
+      {model.enquiries?.some(row => row.status === 'new') &&
+        <p className="muted" role="status">{t('Payment enquiries awaiting review do not change your verified balance.')}</p>}
+      <div className="inline">
+        {model.enquiries?.some(row => row.status === 'new') && <Tag tone="amber">{t('Pending')} · {model.enquiries.filter(row => row.status === 'new').length}</Tag>}
+        {model.arrears?.disputedTotal > 0 && <Tag tone="amber">{t('Disputed amount')} · {kes(model.arrears.disputedTotal)}</Tag>}
+      </div>
       <div className="inline ops-tenant-actions">
         <Button icon="receipt" onClick={() => change('Help', 'new-payment')}>{t('Report a payment')}</Button>
         <Button icon="wrench" onClick={() => change('Help', 'new-repair')}>{t('Request a repair')}</Button>
+        <Button icon="bell" onClick={() => change('Notices')}>{t('View notices')}{model.deliveries.length ? ' · ' + model.deliveries.length : ''}</Button>
       </div>
+      {!!newestNotices.length && <div className="ops-rent-notices"><h3>{t('Recent notices')}</h3>
+        {newestNotices.map(row => <button type="button" key={row.id} onClick={() => change('Notices', row.id)}>
+          <span><strong>{row.title}</strong><small>{dayLabel(row.at)}</small></span><Icon name="chevronRight" />
+        </button>)}
+      </div>}
     </Panel>
     <Panel title={t('Payment instructions')}>
       {destination ? <div className="ops-destination">
@@ -196,20 +345,22 @@ function Owner({ model, tab, t, print }) {
   </Panel>;
 }
 
-export function Portal({ model, busy, send, target, tab: selected, go, print, tenantMobileNav = false }) {
+export function Portal({ model, busy, send, target, tab: selected, go, print, help, tenantMobileNav = false }) {
   const { role } = model;
   const title = useRef(null);
   const [locale, setLocale] = useState(() => {
-    try { return localStorage.getItem('houzey.locale.' + model.subject + '.' + model.id) ?? model.tenancies[0]?.locale ?? 'en'; }
+    try { return localStorage.getItem('houzey.locale.' + model.subject) ?? localStorage.getItem('houzey.locale.' + model.subject + '.' + model.id) ?? model.tenancies[0]?.locale ?? 'en'; }
     catch { return model.tenancies[0]?.locale ?? 'en'; }
   });
   const t = value => locale === 'sw' ? swahili[value] ?? value : value;
-  const tabs = role === 'tenant' ? tenantSections.map(([id]) => id)
+  const tabs = role === 'tenant' ? [...tenantSections.map(([id]) => id), 'Notices']
     : role === 'caretaker' ? ['Today', 'Units', 'Repairs', 'Expenses', 'Messages'] : ['Overview', 'Statements', 'Activity'];
-  const targetTab = target && (role === 'tenant' ? model.deliveries.some(row => row.id === target) ? 'History' : 'Help'
-    : role === 'caretaker' && (model.threads.some(row => row.id === target) ? 'Messages' : model.expenseRequests.some(row => row.id === target) ? 'Expenses' : 'Repairs'));
-  const tab = tabs.includes(selected) ? selected : targetTab || tabs[0];
-  const change = (tab, target) => go({ view: 'portal', scope: model.id, tab, target }, { keepStatus: true });
+  const targetTab = target && (role === 'tenant' ? model.deliveries.some(row => row.id === target) ? 'Notices'
+    : model.finance?.receipts.some(row => row.id === target) ? 'History' : 'Help'
+    : role === 'caretaker' && (model.threads.some(row => row.id === target) ? 'Messages' : model.expenseRequests.some(row => row.id === target) ? 'Expenses'
+      : model.repairs.some(row => row.id === target) ? 'Repairs' : 'Today'));
+  const tab = targetTab || (tabs.includes(selected) ? selected : tabs[0]);
+  const change = (tab, target) => go({ view: 'portal', scope: model.id, membership: model.membership, tab, target }, { keepStatus: true });
   const changeTenantTab = next => {
     change(next);
     title.current?.scrollIntoView({ block: 'start' });
@@ -219,14 +370,17 @@ export function Portal({ model, busy, send, target, tab: selected, go, print, te
     <header className="pilot-book-head">
       <div><p className="pilot-kicker">{t(role === 'tenant' ? 'Tenant portal' : roles[role])}</p>
         <h1 ref={title} tabIndex={role === 'tenant' ? -1 : undefined}>{model.property}</h1></div>
+      <div className="inline">
+      {role === 'tenant' && <Button icon="bell" onClick={() => change('Notices')}>{t('Notices')}{model.deliveries.length ? ' · ' + model.deliveries.length : ''}</Button>}
       <label className="pilot-field"><span>Language / Lugha</span><select value={locale} onChange={event => {
         const next = event.target.value; setLocale(next);
-        try { localStorage.setItem('houzey.locale.' + model.subject + '.' + model.id, next); } catch {}
+        try { localStorage.setItem('houzey.locale.' + model.subject, next); } catch {}
       }}><option value="en">English</option><option value="sw">Kiswahili</option></select></label>
+      </div>
     </header>
     {role === 'tenant' ? <TenantTabs active={tab} change={changeTenantTab} t={t} mobile={tenantMobileNav} />
       : <Tabs tabs={tabs} active={tab} change={change} t={t} />}
-    {role === 'tenant' ? <Tenant model={model} tab={tab} busy={busy} send={send} target={target} t={t} locale={locale} change={change}
+    {role === 'tenant' ? <Tenant model={model} tab={tab} busy={busy} send={send} target={target} t={t} locale={locale} change={change} help={help}
       print={modelToPrint => print({ ...modelToPrint, property: model.property })} />
       : role === 'caretaker' ? <Caretaker model={model} tab={tab} busy={busy} send={send} target={target} t={t} change={change} go={go} />
         : <Owner model={model} tab={tab} t={t} print={modelToPrint => print({ ...modelToPrint, property: model.property })} />}
