@@ -33,7 +33,7 @@
 ## Slice dependency order and IDs
 
 1. **S02 Experience / tenant:** locally implemented and verified (`SLICE_02_EVIDENCE.md`); acceptance rows remain Partial or Not run where device/error/accessibility criteria are open.
-2. **S03 Insights / operations:** locally implemented and verified (`INSIGHTS.md`); release commit and deployment evidence are pending. Remaining analytics accessibility and full IN-008 through IN-013 matrices are recorded as open.
+2. **S03 Insights / operations:** locally implemented and verified (`INSIGHTS.md`), source commit `8bdc328b08abcee81cee82349b3f56ef07370f71` is pushed. Production deployment evidence is pending. Remaining analytics accessibility and full IN-008 through IN-013 matrices are recorded as open.
 3. **S04 Connect / collections:** next; implement auditable scoped campaigns and reminder/promise workflows without enabling unconfigured SMS or scheduling.
 4. **S05 release candidate:** after Slice 04; resolve cross-surface issues, complete evidence/package/handoff. No production deployment, merge, Nginx, DNS or live provider action is part of this branch work.
 

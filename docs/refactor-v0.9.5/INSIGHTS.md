@@ -1,6 +1,6 @@
 # HOUZEY v0.9.5 Slice 03: Insights and operational intelligence
 
-**Status:** implemented and locally verified on `refactor/v0.9.5-experience`; the slice commit and production release record are pending. This evidence is not owner sign-off or full accessibility acceptance.
+**Status:** implemented and locally verified in commit `8bdc328b08abcee81cee82349b3f56ef07370f71`, pushed on `refactor/v0.9.5-experience`. Production release evidence is pending. This evidence is not owner sign-off or full accessibility acceptance.
 
 ## Delivered behavior
 

@@ -1,3 +1,6 @@
-HOUZEY ERP 0.9.5 | Experience and Insights Slice 01 candidate
-Source base: 87b56877c04c655aa9e0ea1cc0a77b2289148fb4 on main; verified implementation commit: 4e508d723cf3cbb8c1fb978f4e8627887e82d0cf on refactor/v0.9.5-experience.
-Local validation on Node.js 26.5.0 and npm 11.17.0: baseline 49 tests; integrated 59 tests, build and compiled smoke passed; five Edge E2E tests passed; npm audit reported zero vulnerabilities. See docs/refactor-v0.9.5/IMPLEMENTATION_STATUS.md. Not merged or deployed.
+HOUZEY ERP 0.9.5 | Experience, tenant and insights slices 02-03
+Base application: v0.9.4 on main at 87b56877c04c655aa9e0ea1cc0a77b2289148fb4.
+Slice 02: 05ce952 feat(experience): complete tenant workflows and shared interactions.
+Slice 03: 8bdc328b08abcee81cee82349b3f56ef07370f71 feat(insights): deliver property analytics and operational dashboards.
+Verified on Windows, Node.js 26.5.0, npm 11.17.0 and Microsoft Edge: npm run verify (61 tests, build and compiled smoke), npm run test:e2e (8 Edge scenarios), npm audit --audit-level=low (0 vulnerabilities).
+The source branch is pushed. Production release status and remaining acceptance gates are recorded in docs/PRODUCTION_DEPLOYMENT.md and docs/refactor-v0.9.5/INSIGHTS.md.

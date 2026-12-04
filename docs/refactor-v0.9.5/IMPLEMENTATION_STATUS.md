@@ -1,6 +1,6 @@
 # v0.9.5 Experience, Insights & Connect — Slice 01
 
-Slice 01 remains the historical integration record below. The current candidate has locally implemented and verified Slices 02 and 03; see [Slice 02 evidence](SLICE_02_EVIDENCE.md) and [Slice 03 insights evidence](INSIGHTS.md). The v0.9.5 branch commit and production deployment evidence are pending. Remaining acceptance and owner sign-off gates are recorded separately.
+Slice 01 remains the historical integration record below. The current candidate has locally implemented and verified Slices 02 and 03; see [Slice 02 evidence](SLICE_02_EVIDENCE.md) and [Slice 03 insights evidence](INSIGHTS.md). The v0.9.5 branch is pushed. Production deployment evidence and remaining acceptance/owner sign-off gates are recorded separately.
 
 **Status:** integrated and locally verified at source commit `4e508d754c28810f0f731b28726ef1cd23e8e7ca` on `refactor/v0.9.5-experience`. This is a development candidate, not a production release.
 
