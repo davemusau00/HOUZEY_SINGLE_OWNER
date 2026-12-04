@@ -1,6 +1,6 @@
 # v0.9.5 Connect and collections — Slice 04
 
-**Status:** implemented and locally verified. Production release status is recorded in [the deployment log](../PRODUCTION_DEPLOYMENT.md). This slice does not configure or send SMS and does not schedule campaigns.
+**Status:** deployed as `0.9.5-0763ea1` on 4 December 2026. Production cutover evidence is recorded in [the deployment log](../PRODUCTION_DEPLOYMENT.md). This slice does not configure or send SMS and does not schedule campaigns.
 
 **Source implementation commit:** `0763ea1b3ef9b4543a0e243898245eecca017e85` on `refactor/v0.9.5-experience`.
 
