@@ -115,22 +115,47 @@ Keep these deferrals visible in release evidence. Record separately any scenario
 | UX-01 | P0 | Every P0 screen has actual backend, loading/empty/error/forbidden/success states, mobile and keyboard usability. |
 | HELP-01 | P1 | Role-specific onboarding and help explain actual workflow including wrong payment, printer, offline and caretaker approval. |
 
-## Tenant interface and notice inbox acceptance (TEN-UX-01 to TEN-UX-10)
+## Tenant notice inbox acceptance (TEN-NOTICE-01 to TEN-NOTICE-10)
 
 These cases cover the local tenant interface refactor. Production walkthrough records do not count as tenant acceptance or real finance evidence. Test status and evidence are tracked in [the v0.9.5 acceptance tracker](refactor-v0.9.5/reference-pack/acceptance_tracker.csv).
 
 | ID | Priority | Scenario and pass condition |
 |---|---|---|
-| TEN-UX-01 | P0 | A tenant-only account sees tenant navigation without staff workspace links; the tenant tab bar remains reachable on mobile. |
-| TEN-UX-02 | P0 | The property/context selector lists only current authorised memberships and switching context reloads tenancy-scoped data. |
-| TEN-UX-03 | P0 | Opening, reading and mark-all-read update server-side state for the current account and tenancy only; counts survive reload. |
-| TEN-UX-04 | P0 | Notice delivery time comes from a successful delivery timestamp or attempt; draft creation time is never presented as delivery. |
-| TEN-UX-05 | P0 | Separate notices with identical content retain separate identity, read state and navigation targets. |
-| TEN-UX-06 | P1 | Notice search, unread/read and category filters compose; empty states are clear and resettable. |
-| TEN-UX-07 | P0 | Desktop inbox uses a split reader; narrow layouts open a single reader with a working back action, restored focus and no page-level horizontal overflow. |
-| TEN-UX-08 | P0 | An inaccessible or invalid notice target shows an unavailable state and does not disclose another tenancy's content. |
-| TEN-UX-09 | P1 | Interface language preference remains account-scoped across authorised property contexts; changing it does not rewrite the authored notice. |
-| TEN-UX-10 | P0 | A tenant payment enquiry, repair request or eligible bill dispute persists with its server ID/status and returns to the matching scoped Help record. |
+| TEN-NOTICE-01 | P0 | A tenant-only account sees tenant navigation without staff workspace links; the tenant tab bar remains reachable on mobile. |
+| TEN-NOTICE-02 | P0 | The property/context selector lists only current authorised memberships and switching context reloads tenancy-scoped data. |
+| TEN-NOTICE-03 | P0 | Opening, reading and mark-all-read update server-side state for the current account and tenancy only; counts survive reload. |
+| TEN-NOTICE-04 | P0 | Notice delivery time comes from a successful delivery timestamp or attempt; draft creation time is never presented as delivery. |
+| TEN-NOTICE-05 | P0 | Separate notices with identical content retain separate identity, read state and navigation targets. |
+| TEN-NOTICE-06 | P1 | Notice search, unread/read and category filters compose; empty states are clear and resettable. |
+| TEN-NOTICE-07 | P0 | Desktop inbox uses a split reader; narrow layouts open a single reader with a working back action, restored focus and no page-level horizontal overflow. |
+| TEN-NOTICE-08 | P0 | An inaccessible or invalid notice target shows an unavailable state and does not disclose another tenancy's content. |
+| TEN-NOTICE-09 | P1 | Interface language preference remains account-scoped across authorised property contexts; changing it does not rewrite the authored notice. |
+| TEN-NOTICE-10 | P0 | A tenant payment enquiry, repair request or eligible bill dispute persists with its server ID/status and returns to the matching scoped Help record. |
+
+## P0 tenant interface correction (TEN-UX-01 to TEN-UX-18)
+
+These IDs match the supplied P0 correction and are separate from the earlier TEN-NOTICE workflow checks above. Status and evidence are recorded in the [acceptance tracker](refactor-v0.9.5/reference-pack/acceptance_tracker.csv).
+
+| ID | Priority | Scenario and pass condition |
+|---|---|---|
+| TEN-UX-01 | P0 | The primary tenant notice list contains no Reveal-based notice records. |
+| TEN-UX-02 | P0 | Each notice card shows its subject, preview and a meaningful server-evidenced delivery timestamp. |
+| TEN-UX-03 | P0 | Selecting a notice opens its dedicated reader. |
+| TEN-UX-04 | P0 | The split reader is usable at 1024px and 1440px. |
+| TEN-UX-05 | P0 | Mobile notice reading works without horizontal overflow at 320px, 360px, 390px and 412px. |
+| TEN-UX-06 | P0 | Opening an unread notice persists the appropriate server-side read state. |
+| TEN-UX-07 | P0 | Notice unread counts remain correct after a full page reload. |
+| TEN-UX-08 | P0 | Notice-specific Mark all as read does not change unrelated notifications. |
+| TEN-UX-09 | P0 | Push and global notification links open the correct authorised notice. |
+| TEN-UX-10 | P0 | Existing intentional test notices remain intact and separate, including identical content. |
+| TEN-UX-11 | P0 | Property context and the page heading do not repeat the property name unnecessarily. |
+| TEN-UX-12 | P0 | Interface language selection is available in AccountMenu and absent from the portal header. |
+| TEN-UX-13 | P0 | English/Kiswahili preference updates immediately and persists after reload. |
+| TEN-UX-14 | P0 | Tenant-only desktop users do not receive a redundant single-item workspace sidebar. |
+| TEN-UX-15 | P0 | Multi-property and multi-membership accounts retain authorised context switching. |
+| TEN-UX-16 | P0 | Notice search and filters operate on authorised records and expose clear empty states. |
+| TEN-UX-17 | P0 | Unauthorised notice identifiers cannot disclose another tenancy's content. |
+| TEN-UX-18 | P0 | Existing tenant finance, support and operational workflows remain functional. |
 
 ## P0 structured collection reference acceptance (REF-01 to REF-26)
 

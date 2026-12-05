@@ -44,7 +44,8 @@
 .notice-reader-topline { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 20px; }
 .notice-reader-back { display: none; }
 .notice-reader .notice-category-label { padding: 6px 9px; border-radius: 999px; background: #eef3eb; }
-.notice-reader-title { margin: 0 0 14px; color: #18382d; font-size: clamp(1.5rem, 2.7vw, 2.25rem); line-height: 1.12; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.notice-reader-title { width: fit-content; max-width: 100%; margin: 0 0 14px; color: #18382d; font-size: clamp(1.5rem, 2.7vw, 2.25rem); line-height: 1.12; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.notice-reader-title:focus { outline: 2px solid #437b56; outline-offset: 4px; border-radius: 3px; }
 .notice-reader-meta { display: grid; gap: 5px; padding-bottom: 18px; border-bottom: 1px solid #e2e9e0; color: #59675e; font-size: .85rem; }
 .notice-reader-meta strong { color: #2f4938; }
 .notice-reader-body { padding-block: 22px; color: #273c30; font-size: 1rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }

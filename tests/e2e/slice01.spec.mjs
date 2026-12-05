@@ -181,6 +181,8 @@ test('tenant context, self-service, notices, statements and language work on mob
       alertId: workspace.alerts.find(row => row.target === notice?.id)?.id ?? null };
   });
   expect(noticeTarget?.alertId).toBeTruthy();
+  await page.goto(`/?view=portal&scope=${encodeURIComponent(noticeTarget.propertyId)}&membership=${encodeURIComponent(noticeTarget.membershipId)}&tab=Notices`);
+  await expect(page.locator('.ops-tenant-bottom-nav .ops-tenant-notice-count')).toHaveText('1');
   await page.goto('/?notice=' + encodeURIComponent(noticeTarget.alertId));
   await expect(page.getByRole('heading', { name: 'Your notices' })).toBeVisible();
   await expect(page.locator('.notice-reader-title')).toHaveText('Welcome to Acacia Court');
@@ -192,7 +194,16 @@ test('tenant context, self-service, notices, statements and language work on mob
   }, noticeTarget).then(row => row?.read && row?.openedAt)).toBeTruthy();
   await page.getByRole('button', { name: 'Back to notices' }).click();
   await expect(page.locator('.notice-list-pane')).toBeVisible();
+  await expect(page.locator('.ops-tenant-notice-count')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your notices' })).toBeVisible();
+  await expect(page.locator('.ops-tenant-notice-count')).toHaveCount(0);
+  await expect(page.locator('.notice-card .notice-state')).toContainText('Read');
   await expect(page.locator('.notice-card')).toHaveCount(1);
+  await expect(page.locator('.notice-card-title')).toHaveText('Welcome to Acacia Court');
+  await expect(page.locator('.notice-card-preview')).toContainText('issued bill');
+  await expect(page.locator('.notice-card-date')).toBeVisible();
+  await expect(page.locator('.notice-card-date')).not.toContainText('unavailable');
   await page.screenshot({ path: 'test-results/experience-slice-01/evidence/tenant-notices-mobile-390.png', fullPage: true });
   await page.getByRole('searchbox', { name: 'Search notices' }).fill('issued bill');
   await expect(page.locator('.notice-card')).toHaveCount(1);
@@ -261,11 +272,16 @@ test('tenant context, self-service, notices, statements and language work on mob
   await expect(page.getByRole('dialog', { name: 'Dispute a bill' })).toBeHidden();
   await expect(page.getByText('Automated dispute workflow fixture.')).toBeVisible();
 
-  await page.getByRole('button', { name: /unread notifications/i }).click();
+  await page.locator('.ops-bell').click();
   await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
-  await page.getByLabel('Category').selectOption('notices');
-  await expect(page.getByRole('button', { name: /Welcome to Acacia Court/ })).toBeVisible();
-  await page.getByLabel('Category').selectOption('all');
+  await page.getByRole('dialog', { name: 'Notifications' }).getByLabel('Category').selectOption('notices');
+  await page.getByRole('button', { name: /Welcome to Acacia Court/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeHidden();
+  await expect(page.locator('.notice-reader-title')).toHaveText('Welcome to Acacia Court');
+  await page.getByRole('button', { name: 'Back to notices' }).click();
+  await page.locator('.ops-bell').click();
+  await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Notifications' }).getByLabel('Category').selectOption('all');
   const markAll = page.getByRole('button', { name: 'Mark all as read' });
   if (await markAll.isEnabled()) await markAll.click();
   await expect.poll(() => page.evaluate(async () => {
@@ -273,10 +289,14 @@ test('tenant context, self-service, notices, statements and language work on mob
     return workspace.alerts.some(row => !row.read);
   })).toBe(false);
   await page.getByRole('button', { name: 'Close dialog' }).click();
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
 
   await page.getByRole('button', { name: 'My HOUZEY account' }).click();
+  await expect(page.getByRole('combobox', { name: /language|lugha/i })).toHaveCount(0);
   await page.getByRole('button', { name: /Language/ }).click();
   await page.getByRole('radio', { name: 'Kiswahili' }).check();
+  await expect(page.getByRole('heading', { name: 'Tunawezaje kukusaidia?' })).toBeVisible();
+  await page.reload();
   await expect(page.getByRole('heading', { name: 'Tunawezaje kukusaidia?' })).toBeVisible();
   const acaciaValue = await page.getByLabel('Chagua jengo au ruhusa').locator('option').filter({ hasText: 'Acacia Court' }).getAttribute('value');
   await page.getByLabel('Chagua jengo au ruhusa').selectOption(acaciaValue);
@@ -291,6 +311,8 @@ test('tenant context, self-service, notices, statements and language work on mob
 
   for (const width of [320, 360, 390, 412, 768]) {
     await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator('.notice-reader')).toBeVisible();
+    await expect(page.locator('.notice-list-pane')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
       .toBeLessThanOrEqual(1);
   }
@@ -313,11 +335,16 @@ test('tenant notice inbox keeps a desktop split reader and responsive property c
   await page.goto(`/?view=portal&scope=${encodeURIComponent(context.propertyId)}&membership=${encodeURIComponent(context.membershipId)}&tab=Notices&target=${encodeURIComponent(context.noticeId)}`);
   await expect(page.getByRole('heading', { name: 'Your notices' })).toBeVisible();
   await expect(page.locator('.notice-list-pane')).toBeVisible();
+  await expect(page.locator('.notice-reader-pane')).toBeVisible();
   await expect(page.locator('.notice-reader-title')).toHaveText('Welcome to Acacia Court');
+  await expect(page.locator('.portal-context-heading h1')).toHaveText('Your notices');
+  await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('.workspace-nav')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/experience-slice-01/evidence/tenant-notices-desktop-1440.png', fullPage: true });
   await page.setViewportSize({ width: 1024, height: 900 });
   await expect(page.locator('.responsive-notice-inbox')).toBeVisible();
+  await expect(page.locator('.notice-list-pane')).toBeVisible();
+  await expect(page.locator('.notice-reader-pane')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('.notice-list-pane')).toHaveCount(0);
