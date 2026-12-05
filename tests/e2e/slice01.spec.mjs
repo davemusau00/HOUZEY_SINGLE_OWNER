@@ -216,6 +216,14 @@ test('tenant context, self-service, notices, statements and language work on mob
   await page.getByRole('searchbox', { name: 'Search notices' }).fill('');
   await page.locator('.notice-card').click();
   await expect(page.locator('.notice-reader')).toBeVisible();
+  for (const width of [320, 360, 390, 412, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator('.notice-reader')).toBeVisible();
+    await expect(page.locator('.notice-list-pane')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
+      .toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Back to notices' }).click();
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-notice-id'))).toBe(noticeTarget.noticeId);
   await page.getByRole('button', { name: 'Rent', exact: true }).click();
@@ -246,6 +254,9 @@ test('tenant context, self-service, notices, statements and language work on mob
   await page.getByRole('button', { name: 'Send for review' }).click();
   await expect(page.getByRole('dialog', { name: 'Report a missing payment' })).toBeHidden();
   await expect(page.getByText('E2E-TENANT-PAYMENT-01')).toBeVisible();
+  const paymentEnquiryId = new URL(page.url()).searchParams.get('target');
+  expect(paymentEnquiryId).toBeTruthy();
+  await expect(page.locator(`[id="${paymentEnquiryId}"]`)).toHaveAttribute('open', '');
 
   await page.getByRole('button', { name: 'Help', exact: true }).click();
   await page.getByRole('button', { name: /Request a repair/ }).click();
@@ -256,6 +267,9 @@ test('tenant context, self-service, notices, statements and language work on mob
   await page.getByRole('button', { name: 'Submit repair request' }).click();
   await expect(page.getByRole('dialog', { name: 'Request a repair' })).toBeHidden();
   await expect(page.getByText('E2E tenant repair request')).toBeVisible();
+  const repairRequestId = new URL(page.url()).searchParams.get('target');
+  expect(repairRequestId).toBeTruthy();
+  await expect(page.locator(`[id="${repairRequestId}"]`)).toHaveAttribute('open', '');
 
   const jacarandaValue = await page.getByLabel('Choose property or access').locator('option').filter({ hasText: 'Jacaranda Court' }).getAttribute('value');
   await page.getByLabel('Choose property or access').selectOption(jacarandaValue);
@@ -271,6 +285,9 @@ test('tenant context, self-service, notices, statements and language work on mob
   await page.getByRole('button', { name: 'Send dispute' }).click();
   await expect(page.getByRole('dialog', { name: 'Dispute a bill' })).toBeHidden();
   await expect(page.getByText('Automated dispute workflow fixture.')).toBeVisible();
+  const disputeId = new URL(page.url()).searchParams.get('target');
+  expect(disputeId).toBeTruthy();
+  await expect(page.locator(`[id="${disputeId}"]`)).toHaveAttribute('open', '');
 
   await page.locator('.ops-bell').click();
   await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
@@ -309,13 +326,6 @@ test('tenant context, self-service, notices, statements and language work on mob
   await expect(page.locator('.notice-reader-title')).toHaveText('Welcome to Acacia Court');
   await expect(page.locator('.notice-reader-body')).toContainText('issued bill');
 
-  for (const width of [320, 360, 390, 412, 768]) {
-    await page.setViewportSize({ width, height: 844 });
-    await expect(page.locator('.notice-reader')).toBeVisible();
-    await expect(page.locator('.notice-list-pane')).toHaveCount(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
-      .toBeLessThanOrEqual(1);
-  }
 });
 
 test('tenant notice inbox keeps a desktop split reader and responsive property context', async ({ page }) => {
