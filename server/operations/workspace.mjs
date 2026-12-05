@@ -20,6 +20,7 @@ import { arrearsView, latestIssuedVersion } from './arrears.mjs';
 import { attachedEvidence } from './evidence-files.mjs';
 import { portalFinance, proofFor, propertyBooks, receiptSummary, receiptTenancy } from './book-data.mjs';
 import { filedRegister, recentRegisterImports } from './register.mjs';
+import { noticeCategory, noticeDeliveryTime, noticeReadState } from '../../shared/notices.mjs';
 
 const publicUnit = ({ id, code, block, floor, type }) => ({ id, code, block, floor, type });
 const leases = (data, id) => data.tenancies.filter(row => !id || row.id === id);
@@ -66,7 +67,10 @@ export async function operationView(db, id, subject, { showIntegrations = false,
     expenses: staffMoney || role === 'manager' ? data.expenses.map(({ maker, ...row }) => ({ ...row, mine: maker === subject })) : [],
     expenseRequests: expenseRequests(ctx).map(({ maker, ...row }) => row),
     deliveries: walkRoles.includes(role) ? data.deliveries : role === 'tenant'
-      ? data.deliveries.filter(notice => notice.tenancy === scope && notice.status === 'delivered').map(({ campaignId, ...notice }) => notice) : [],
+      ? data.deliveries.filter(notice => notice.tenancy === scope && notice.status === 'delivered').map(({ campaignId, ...notice }) => ({
+        ...notice, deliveredAt: noticeDeliveryTime(notice), category: noticeCategory(notice.category),
+        ...noticeReadState(data, notice.id, ctx.member.subject, scope),
+      })) : [],
     settings: internal || role === 'tenant' && !collection.configured ? data.settings : {},
     collection, billing: billingView(ctx),
     threads: data.threads.filter(row => canReadThread(ctx, row)).map(row => messageView(row, subject)).sort((a, b) => b.updated.localeCompare(a.updated)),

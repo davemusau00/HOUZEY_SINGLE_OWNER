@@ -1,12 +1,24 @@
 # v0.9.5 Experience, Insights & Connect — Slice 01
 
+## Current status - tenant interface and notice inbox
+
+The local `refactor/v0.9.5-experience` worktree extends the tenant portal with a scoped notice inbox and a responsive reader, notice filters, per-account read markers and language preference, mobile tenant tabs, and direct Help follow-up for payment claims, repair requests and disputes. Tenant-only workspaces no longer show staff navigation. The updated tenant Help content distinguishes interface language from the language used to write a notice.
+
+The notice read state is stored server-side per account and tenancy. Delivery timestamps derive from a successful delivery event. Historical delivery rows keep distinct identities, even when title and body match. No database migration was added. These interface changes are not in production.
+
+Production remains on active code release `0.9.5-227684c`. The owner-authorized Jacaranda Court seed is described in the [production state record](../PRODUCTION_DEPLOYMENT.md). Its payments are reconciled only against fabricated statement evidence, and its meter readings await physical review; they are not live transaction evidence or tenant acceptance.
+
+The implementation and browser evidence below are historical Slice 01 evidence. Current tenant-interface verification on 5 December 2026 passed `npm run verify` (74 tests, production client/Worker build and compiled smoke) and `npm run test:e2e` (11 Microsoft Edge scenarios). The production bundle still emits the existing-size warning for a 585 kB JavaScript chunk. The feature branch's tenant-interface changes were not deployed.
+
+The browser scenarios cover tenant mobile notices and payment/repair/dispute flows, desktop split-reader behavior, unavailable notice targets, property context, responsive widths and reviewed PayBill settings. Captured current screens: [mobile tenant inbox](evidence/tenant-notices-mobile-inbox.png), [desktop split reader](evidence/tenant-notices-desktop-split-reader.png), and [mobile rent navigation](evidence/tenant-rent-mobile-navigation.png). Earlier Slice 01 captures and scope remain below. Screen-reader testing, real Android/iOS delivery, live SMS/KCB and tenant acceptance remain open.
+
 Slice 01 remains the historical integration record below. Slices 02 and 03 are included in production release `0.9.5-3c188ac`; see [Slice 02 evidence](SLICE_02_EVIDENCE.md) and [Slice 03 insights evidence](INSIGHTS.md). Slice 04 Connect and collections is deployed as `0.9.5-0763ea1`; see [CONNECT.md](CONNECT.md) and the [deployment log](../PRODUCTION_DEPLOYMENT.md). Remaining acceptance and owner sign-off gates are recorded separately.
 
 ## P0-FIN-REF follow-up
 
-The structured PayBill reference work has been implemented and verified locally on the same feature branch after Slice 04. It is a development candidate only; production remains Slice 04, `0.9.5-0763ea1`, with no production payment configuration or tenant data changed. The local evidence is recorded in [the P0 implementation record](../COLLECTION_REFERENCE_SYSTEM.md), the [REF acceptance criteria](../ACCEPTANCE_TESTS.md#p0-structured-collection-reference-acceptance-ref-01-to-ref-26), and the [acceptance tracker](reference-pack/acceptance_tracker.csv). The delivery gate evidence is 72 unit/integration tests, 10 Microsoft Edge scenarios, the production build and compiled smoke checks. REF-26 has a remaining dedicated rendered-variable browser scenario; live account confirmation, tenant acceptance, and real KCB statement matching remain owner/release gates.
+The structured PayBill reference work has been implemented and verified locally on the same feature branch after Slice 04; its code is included in production release `0.9.5-227684c`. Production still has no actual bank-confirmed destination or tenant mapping for Jacaranda Court. The local evidence is recorded in [the P0 implementation record](../COLLECTION_REFERENCE_SYSTEM.md), the [REF acceptance criteria](../ACCEPTANCE_TESTS.md#p0-structured-collection-reference-acceptance-ref-01-to-ref-26), and the [acceptance tracker](reference-pack/acceptance_tracker.csv). REF-26 has a remaining dedicated rendered-variable browser scenario; live account confirmation, tenant acceptance, and real KCB statement matching remain owner/release gates.
 
-**Status:** integrated and locally verified at source commit `4e508d754c28810f0f731b28726ef1cd23e8e7ca` on `refactor/v0.9.5-experience`. This is a development candidate, not a production release.
+**Status:** this historical Slice 01 implementation was locally verified at source commit `4e508d754c28810f0f731b28726ef1cd23e8e7ca` on `refactor/v0.9.5-experience`. The structured-reference code was later included in production release `0.9.5-227684c`; the broader branch and current tenant-interface refactor are not production releases.
 
 **Date:** 4 December 2026 (Africa/Nairobi)
 
@@ -71,4 +83,4 @@ Slice 01 completes the local account-shell and first due-date-insight integratio
 
 ## Rollback and release boundary
 
-For local review, switch the original checkout back to `main` or stop using this worktree. To remove the candidate from a clone, switch to `main` and delete the dedicated development branch after review. No migration, ledger correction or persistent-data rollback is needed. This branch is not merged or deployed; any merge, VPS release or live activation requires its own release review.
+For local review, switch the original checkout back to `main` or stop using this worktree. To remove the tenant-interface candidate from a clone, switch to `main` and delete the dedicated development branch after review. No migration, ledger correction or persistent-data rollback is needed for the interface refactor. The structured-reference code is already in production; any release of the remaining branch changes requires its own release review.

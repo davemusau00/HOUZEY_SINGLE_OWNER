@@ -4,6 +4,8 @@
 .pilot-brand { text-decoration: none; }
 .pilot-top-actions { display: flex; align-items: center; gap: 18px; }
 .pilot-layout { max-width: 1410px; margin-inline: auto; padding: 26px clamp(16px, 4vw, 48px) 60px; display: grid; grid-template-columns: minmax(205px, 248px) minmax(0, 1fr); gap: clamp(18px, 3vw, 38px); }
+.pilot-layout--tenant-only { grid-template-columns: minmax(0, 1fr); }
+.pilot-layout--tenant-only .pilot-main { width: 100%; max-width: 1240px; margin-inline: auto; }
 .pilot-between { display: flex; justify-content: space-between; align-items: center; gap: 9px; }
 .pilot-main { min-width: 0; align-content: start; }
 .pilot-books { display: grid; gap: 6px; }
@@ -14,6 +16,10 @@
 .pilot-book-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 7px; background: #e7eee3; color: var(--green); }
 .pilot-kicker { color: #456655; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .pilot-book-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; padding: 7px 0 4px; }
+.portal-context-heading { display: grid; gap: 3px; min-width: 0; }
+.portal-context-heading h1 { margin-top: 3px; }
+.portal-context-switcher { min-width: min(100%, 360px); }
+.portal-context-switcher select { max-width: 100%; }
 .pilot-book-head h1 { font-family: 'Instrument Serif', Georgia, serif; font-size: clamp(38px, 5vw, 62px); font-weight: normal; line-height: 1; margin: 5px 0 9px; }
 .pilot-book-head p:not(.pilot-kicker) { color: var(--muted); line-height: 1.4; }
 .pilot-steps { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; list-style: none; }

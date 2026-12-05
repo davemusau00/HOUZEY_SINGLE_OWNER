@@ -15,6 +15,8 @@ import { applyArrears } from './arrears.mjs';
 import { attachEvidence } from './evidence-files.mjs';
 import { digest } from '../books/commands.mjs';
 import { applyCampaignAction } from './campaigns.mjs';
+import { markAllTenantNoticesRead, markNoticeRead } from './notice-state.mjs';
+import { noticeCategory } from '../../shared/notices.mjs';
 
 const uuid = () => crypto.randomUUID();
 const find = (rows, id) => rows.find(row => row.id === id);
@@ -443,7 +445,8 @@ export async function applyOperation(db, ctx, action, input, at) {
       const lease = find(data.tenancies, input.tenancy);
       requireInput(lease, 'Choose a tenancy for the notice.');
       data.deliveries.push({ id: uuid(), tenancy: lease.id, title: text(input.title, 'a notice subject', 120),
-        body: memo(input.body, 'the notice', 1000), locale: locale(input.locale), at, status: 'draft', attempts: [] });
+        body: memo(input.body, 'the notice', 1000), locale: locale(input.locale), sender: member.name,
+        category: noticeCategory(input.category), at, status: 'draft', attempts: [] });
       return { summary: 'Tenant notice drafted' };
     }
     case 'notice-send': {
@@ -453,13 +456,29 @@ export async function applyOperation(db, ctx, action, input, at) {
       const to = tenants(notice.tenancy);
       notice.attempts.push({ at, result: to.length ? 'delivered' : 'failed' });
       notice.status = to.length ? 'delivered' : 'failed';
+      notice.deliveredAt = to.length ? at : null;
       if (to.length) emit(to, notice.title, 'portal', notice.id);
       return { summary: to.length ? 'Notice delivered in the tenant portal' : 'Notice delivery failed. Check tenant access.' };
+    }
+    case 'notice-read': {
+      allowed(member, ['tenant']);
+      const notice = find(data.deliveries, input.id);
+      requireInput(notice?.status === 'delivered' && notice.tenancy === member.scope, 'This notice is unavailable.', 404);
+      markNoticeRead(data, notice, subject, at, true);
+      return { summary: 'Notice opened', target: notice.id };
+    }
+    case 'notices-read-all': {
+      allowed(member, ['tenant']);
+      const count = markAllTenantNoticesRead(data, member.scope, subject, at);
+      return { summary: 'Notices marked as read', count };
     }
     case 'alert-read': {
       const alert = find(data.alerts, input.id);
       requireInput(alert?.subject === subject, 'This notification is unavailable.', 404);
       alert.read = true;
+      const notice = member.role === 'tenant' && alert.view === 'portal'
+        ? data.deliveries.find(row => row.id === alert.target && row.tenancy === member.scope && row.status === 'delivered') : null;
+      if (notice) markNoticeRead(data, notice, subject, at, true);
       const thread = alert.view === 'inbox' ? find(data.threads, alert.target) : null;
       if (thread && canReadThread(ctx, thread)) {
         thread.read = { ...thread.read, [subject]: thread.messages.at(-1).id };

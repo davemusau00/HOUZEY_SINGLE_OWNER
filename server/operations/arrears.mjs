@@ -217,7 +217,8 @@ export async function applyArrears(db, ctx, action, input, at, emit, tenants, fi
     `Bill ${bill.id} has ${amount} overdue as of ${day}. Check your current verified balance before paying.`;
   const id = crypto.randomUUID();
   reminders.push({ id, bill: bill.id, day, amount: available, tenancy: bill.tenancy });
-  data.deliveries.push({ id, tenancy: bill.tenancy, title, body, locale, at, status: 'delivered', attempts: [{ at, result: 'delivered' }] });
+  data.deliveries.push({ id, tenancy: bill.tenancy, title, body, locale, at, deliveredAt: at, category: 'payments',
+    status: 'delivered', attempts: [{ at, result: 'delivered' }] });
   emit(recipients, title, 'portal', id);
   return { summary: 'Reminder delivered in the tenant portal', target: id, bookVersion };
 }

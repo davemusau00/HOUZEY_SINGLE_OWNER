@@ -2,7 +2,7 @@
 
 All work items are **unverified / planned** until mapped to the current repository and supported by test evidence. Do not infer completion from previous prototype screenshots. Dependencies are logical; parallelize bank onboarding, UI system, print hardware selection and baseline audit.
 
-The v0.9.5 Experience, Insights & Connect work is tracked separately in [the implementation status](refactor-v0.9.5/IMPLEMENTATION_STATUS.md) and its [acceptance tracker](refactor-v0.9.5/reference-pack/acceptance_tracker.csv). Slice 01 has local unit and browser evidence. The P0 collection-reference follow-up has local unit, integration and browser evidence on the feature branch; neither is merged or deployed as the current production release. E02 shared controls is the next proposed slice.
+The v0.9.5 Experience, Insights & Connect work is tracked separately in [the implementation status](refactor-v0.9.5/IMPLEMENTATION_STATUS.md) and its [acceptance tracker](refactor-v0.9.5/reference-pack/acceptance_tracker.csv). The structured collection-reference code is included in production release `0.9.5-227684c`; no real destination is configured. The tenant inbox and mobile-navigation changes are still local. E02 shared controls remains a proposed slice after the active tenant-interface work is completed.
 
 | Epic | Priority | Deliverable | Dependencies | Acceptance IDs | Status |
 |---|---|---|---|---|---|
@@ -11,7 +11,7 @@ The v0.9.5 Experience, Insights & Connect work is tracked separately in [the imp
 | E02 | P0 | Property register, census/import, units, tenant/lease lifecycle | E01 | PROP-01–03, LEASE-01 | Property checks and canonical CSV preview/import verified locally. Expanded import mapping and tenancy lifecycle pending |
 | E03 | P0 | Approved opening balances, ledger, billing, arrears, deposit/credit | E02 | FIN-01–04, BILL-01–02, ARR-01, LEASE-02 | Planned |
 | E04 | P0 | Manual payment inbox, receiving channels/accounts, claim, allocate, reversal, transfers, statement import | E03 | PAY-01,04–17 | Dual-channel setup, evidence and tenant assignment verified locally. Dedicated dual-account reconciliation pending |
-| E18 | P0 | Structured collection reference generation, effective-dated overrides, safe migration preview, tenant instructions and statement matching | E02/E04/E08 | REF-01–26 | Local implementation, 73-test unit/integration suite and 10 Edge scenarios verified; REF-26 has a remaining rendered-variable scenario; not deployed, production account configuration unchanged |
+| E18 | P0 | Structured collection reference generation, effective-dated overrides, safe migration preview, tenant instructions and statement matching | E02/E04/E08 | REF-01–26 | Code included in active release `0.9.5-227684c`; REF-01–25 have local scenario evidence, REF-26 retains a rendered-variable scenario; real production account configuration remains pending |
 | E05 | P0 | Immutable receipt snapshot, A4/80mm layouts, print/download/reprint | E03/E04; actual printers | DOC-01–06 | Planned |
 | E06 | P0 | KCB onboarding and adapter, sandbox/live verification both channels | Bank contract; E04 | PAY-02–04,16–17 | External dependency |
 | E07 | P0 | Notification outbox, in-app inbox, SMS delivery, reminder policy, tasks and internal threads | E01/E03/E04, SMS access | ALERT-01–04,07, ARR-03 | Scoped in-app alerts and tasks verified locally. Scheduled and external delivery pending |

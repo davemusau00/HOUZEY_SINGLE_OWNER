@@ -5,6 +5,7 @@ import { covers, todayInKenya } from '../../shared/operations.mjs';
 import { proofFor, propertyBooks } from './book-data.mjs';
 import { operationWrite } from './write.mjs';
 import { tenantDestination } from './collections.mjs';
+import { noticeCategory } from '../../shared/notices.mjs';
 
 const campaignRoles = ['operator', 'manager'];
 // A confirmed campaign expands to two guarded writes per tenancy plus audit, push and snapshot writes.
@@ -265,6 +266,7 @@ export async function applyCampaignAction(db, ctx, action, input, at, emit) {
     for (const row of eligible) {
       const id = uuid();
       ctx.data.deliveries.push({ id, tenancy: row.tenancyId, title: row.title, body: row.body, locale: row.locale, at,
+        deliveredAt: at, sender: ctx.member.name, category: noticeCategory(null, campaign.template),
         status: 'delivered', attempts: [{ at, result: 'delivered' }], campaignId: campaign.id });
       emit(row.accountSubjects, row.title, 'portal', id, { campaignId: campaign.id, recipientId: row.tenancyId });
       writes.push(operationWrite(db, ctx, `update erp_message_campaign_recipient set status='delivered',notice_id=? where campaign_id=? and tenancy_id=? and status='eligible' and `,
@@ -289,13 +291,11 @@ export async function applyCampaignAction(db, ctx, action, input, at, emit) {
 
 function statsFor(campaign, recipients, data, pushRows) {
   const delivered = recipients.filter(row => row.status === 'delivered');
-  const unread = delivered.filter(row => {
-    const alerts = data.alerts.filter(alert => alert.view === 'portal' && alert.target === row.notice_id);
-    return !alerts.length || alerts.some(alert => !alert.read);
-  }).length;
+  const opened = delivered.filter(row => row.notice_id && (data.noticeReads ?? [])
+    .some(read => read.noticeId === row.notice_id && Boolean(read.openedAt))).length;
   const pushes = Object.fromEntries(pushRows.map(row => [row.status, row.count]));
   return { intended: campaign.intended_count, eligible: campaign.eligible_count, excluded: campaign.excluded_count,
-    delivered: delivered.length, unread, read: delivered.length - unread,
+    delivered: delivered.length, opened, notOpened: delivered.length - opened,
     pushQueued: (pushes.queued ?? 0) + (pushes.processing ?? 0), pushAccepted: pushes.accepted ?? 0,
     pushFailed: (pushes.failed ?? 0) + (pushes.expired ?? 0) };
 }
@@ -335,9 +335,9 @@ export async function campaignsRead(db, ctx, campaignId, cursor = '') {
   const units = new Map(ctx.data.units.map(unit => [unit.id, unit]));
   const rows = page.map(row => {
     const lease = leases.get(row.tenancy_id), unit = lease && units.get(lease.unit);
-    const alerts = row.notice_id ? ctx.data.alerts.filter(alert => alert.view === 'portal' && alert.target === row.notice_id) : [];
+    const opened = row.notice_id && (ctx.data.noticeReads ?? []).some(read => read.noticeId === row.notice_id && Boolean(read.openedAt));
     return { tenancy: row.tenancy_id, tenant: lease?.name ?? 'Tenancy no longer available', unit: unitLabel(unit),
-      status: row.status, reason: row.reason, noticeId: row.notice_id, read: alerts.length > 0 && alerts.every(alert => alert.read),
+      status: row.status, reason: row.reason, noticeId: row.notice_id, opened: Boolean(opened),
       title: row.rendered_title, body: row.rendered_body, accountCount: row.account_count };
   });
   return { campaign: { id: campaign.id, template: campaign.template, locale: campaign.locale, status: campaign.status,

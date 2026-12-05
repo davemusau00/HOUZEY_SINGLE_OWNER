@@ -12,6 +12,8 @@ import { MoneyMetrics, Panel, Reveal, Select, Table } from './forms.jsx';
 import { RepairRequest, Repairs } from './maintenance.jsx';
 import { ReceiptActions, tenantStatement } from '../documents.jsx';
 import { downloadCSV } from '../../lib/download.mjs';
+import { noticeDeliveryTime } from '../../../shared/notices.mjs';
+import { NoticeInbox, noticeDateLabel } from './notices.jsx';
 import './tenant-navigation.css';
 
 const swahili = {
@@ -46,7 +48,24 @@ const swahili = {
   'Amount (KSh)': 'Kiasi (KSh)', 'Evidence note': 'Maelezo ya ushahidi', 'Awaiting review': 'Inasubiri ukaguzi',
   'Verified': 'Imethibitishwa', 'Unconfirmed': 'Haijathibitishwa', 'Verified receipt': 'Risiti iliyothibitishwa',
   'No payment enquiries in this view.': 'Hakuna maswali ya malipo hapa.',
-  'Notices': 'Taarifa', 'Bill amount': 'Kiasi cha bili', 'Current balance': 'Salio la sasa',
+  'Notices': 'Matangazo', 'Your home': 'Nyumbani kwako', 'Payment history': 'Historia ya malipo',
+  'Your statements': 'Taarifa zako', 'How can we help?': 'Tunawezaje kukusaidia?', 'Your notices': 'Taarifa zako',
+  'Bill amount': 'Kiasi cha bili', 'Current balance': 'Salio la sasa',
+  'Inbox': 'Kikasha', 'Property messages': 'Ujumbe wa jengo', 'Notice list': 'Orodha ya taarifa', 'Notice reader': 'Kisomaji cha taarifa',
+  'Search notices': 'Tafuta taarifa',
+  'Filter notices by read state': 'Chuja taarifa kwa hali ya kusoma', 'Filter notices by category': 'Chuja taarifa kwa aina',
+  'All categories': 'Aina zote', 'General': 'Jumla', 'Payments': 'Malipo', 'Inspections': 'Ukaguzi',
+  'Maintenance': 'Matengenezo', 'Operations': 'Shughuli', 'Tenancy': 'Upangaji', 'Read': 'Imesomwa', 'Unread': 'Haijasomwa',
+  'Open notice': 'Fungua taarifa', 'Delivery time unavailable': 'Muda wa kutumwa haupatikani',
+  'No unread notices.': 'Hakuna taarifa ambazo hazijasomwa.', 'You have no unread notices.': 'Huna taarifa ambazo hazijasomwa.',
+  'No notices match your search.': 'Hakuna taarifa zinazolingana na utafutaji.',
+  'No notices match these filters.': 'Hakuna taarifa zinazolingana na vichujio hivi.',
+  'Choose a notice to read.': 'Chagua taarifa ya kusoma.', 'This notice is unavailable.': 'Taarifa hii haipatikani.',
+  'Back to notices': 'Rudi kwenye taarifa', 'From': 'Kutoka', 'Delivered': 'Imetumwa', 'Read in inbox': 'Imesomwa kwenye kikasha',
+  'Opening notice': 'Inafungua taarifa', 'Mark all notices as read': 'Weka taarifa zote kuwa zimesomwa',
+  'Related actions': 'Vitendo vinavyohusiana', 'Property or access': 'Jengo au ruhusa', 'Choose property or access': 'Chagua jengo au ruhusa',
+  'Choose a property or tenancy to continue.': 'Chagua jengo au upangaji ili kuendelea.', 'Property': 'Jengo',
+  'Select a property or tenancy': 'Chagua jengo au upangaji',
   'Paid through verified allocation': 'Imelipwa kupitia mgao uliothibitishwa',
   'No amount currently due; an adjustment or credit may apply.': 'Hakuna kiasi kinachodaiwa kwa sasa; marekebisho au salio la ziada linaweza kutumika.',
   'Other outstanding bills': 'Bili nyingine ambazo hazijalipwa',
@@ -107,7 +126,7 @@ const swahili = {
   'Property activity': 'Shughuli za jengo', 'Team inbox': 'Ujumbe wa timu', 'New message': 'Ujumbe mpya',
   'Start a conversation with a colleague or the property team.': 'Anzisha mazungumzo na mwenzako au timu ya jengo.',
   'Invite a team member to start a conversation.': 'Alika mwenzako ili kuanza mazungumzo.',
-  'Conversations': 'Mazungumzo', 'Unread': 'Haijasomwa', 'No conversations yet.': 'Bado hakuna mazungumzo.',
+  'Conversations': 'Mazungumzo', 'No conversations yet.': 'Bado hakuna mazungumzo.',
   'Choose a conversation to read and reply.': 'Chagua mazungumzo ili kusoma na kujibu.',
   'Reply': 'Jibu', 'Your reply': 'Jibu lako', 'To': 'Kwa', 'Subject': 'Kichwa', 'Message': 'Ujumbe',
   'Property team': 'Timu ya jengo', 'Send message': 'Tuma ujumbe',
@@ -126,21 +145,23 @@ const tenantSections = [
   ['Statements', 'Statements', 'document'],
   ['Help', 'Help', 'help'],
 ];
-const tenantDesktopSections = [...tenantSections, ['Notices', 'Notices', 'bell']];
+const tenantNoticeSection = ['Notices', 'Notices', 'bell'];
+const tenantDesktopSections = [...tenantSections, tenantNoticeSection];
+const tenantMobileSections = [...tenantSections, tenantNoticeSection];
 
-function TenantTabs({ active, change, t, mobile }) {
+function TenantTabs({ active, change, t, mobile, unreadCount }) {
   const buttons = (sections, withIcons) => sections.map(([id, label, icon]) =>
     <button type="button" key={id} className={id === active ? 'active' : undefined}
       aria-current={id === active ? 'page' : undefined} onClick={() => change(id)}>
       {withIcons && <Icon name={icon} />}
-      <span>{t(label)}</span>
+      <span>{t(label)}{id === 'Notices' && unreadCount > 0 && <span className="ops-tenant-notice-count" aria-label={unreadCount + ' ' + t('Unread')}>{unreadCount > 99 ? '99+' : unreadCount}</span>}</span>
     </button>);
   return <>
     <nav className={'tabs ops-portal-tabs' + (mobile ? ' ops-tenant-tabs--with-bottom-nav' : '')} aria-label={t('Tenant portal')}>
       {buttons(tenantDesktopSections, false)}
     </nav>
     {mobile && <nav className="pilot-bottom-nav ops-tenant-bottom-nav" aria-label={t('Tenant portal')}>
-      {buttons(tenantSections, true)}
+      {buttons(tenantMobileSections, true)}
     </nav>}
   </>;
 }
@@ -188,11 +209,9 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
         ...(bill.buildingCode ? [[t('Building'), bill.block || bill.buildingCode]] : []),
         ...(bill.houseNumber ? [[t('House number'), bill.houseNumber]] : [])] : [])],
   });
-  if (tab === 'Notices') return <Panel title={t('Notices')}>
-    {[...model.deliveries].sort((a, b) => b.at.localeCompare(a.at)).map(row => <Reveal key={row.id} label={row.title} id={row.id}>
-      <p>{row.body}</p><small>{dayLabel(row.at)}</small></Reveal>)}
-    {!model.deliveries.length && <p className="muted">{t('No notices yet.')}</p>}
-  </Panel>;
+  if (tab === 'Notices') return <NoticeInbox notices={model.deliveries} selectedId={target} locale={locale} t={t} busy={busy}
+    onSelect={id => change('Notices', id)} onRead={id => { void send('notice-read', { id }); }}
+    onMarkAllRead={() => { void send('notices-read-all', {}); }} />;
   if (tab === 'Help') return <div className="stack">
     <Panel title={t('Help and support')} subtitle={t('Choose a request type. Your submitted requests and their current status appear below.')}>
       {help && <Button tone="ghost" icon="help" onClick={() => help('tenant-portal', 'ops-portal')}>Read the tenant portal guide</Button>}
@@ -288,7 +307,11 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
     </Panel>
   </div>;
   const unit = model.units.find(row => row.id === lease?.unit);
-  const newestNotices = [...model.deliveries].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 2);
+  const newestNotices = [...model.deliveries].sort((a, b) => {
+    const aTime = noticeDeliveryTime(a), bTime = noticeDeliveryTime(b);
+    if (aTime && bTime) return bTime.localeCompare(aTime) || b.id.localeCompare(a.id);
+    return aTime ? -1 : bTime ? 1 : b.id.localeCompare(a.id);
+  }).slice(0, 2);
   return <div className="stack">
     <Panel title={t('Rent and payments')} className="ops-tenant-finance" subtitle={position ? periodLabel(position.period) + ' · ' + t(position.source === 'closed' ? 'Approved close' : 'Verified activity') : undefined}>
       <p className="ops-tenant-context">{unit ? unitName(unit) : ''}{term?.reference ? ' · ' + t('Collection reference') + ' ' + term.reference : ''}</p>
@@ -315,11 +338,10 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
       <div className="inline ops-tenant-actions">
         <Button icon="receipt" onClick={() => change('Help', 'new-payment')}>{t('Report a payment')}</Button>
         <Button icon="wrench" onClick={() => change('Help', 'new-repair')}>{t('Request a repair')}</Button>
-        <Button icon="bell" onClick={() => change('Notices')}>{t('View notices')}{model.deliveries.length ? ' · ' + model.deliveries.length : ''}</Button>
       </div>
       {!!newestNotices.length && <div className="ops-rent-notices"><h3>{t('Recent notices')}</h3>
         {newestNotices.map(row => <button type="button" key={row.id} onClick={() => change('Notices', row.id)}>
-          <span><strong>{row.title}</strong><small>{dayLabel(row.at)}</small></span><Icon name="chevronRight" />
+          <span><strong>{row.title}</strong><small>{noticeDateLabel(noticeDeliveryTime(row), locale, t('Delivery time unavailable'))}</small></span><Icon name="chevronRight" />
         </button>)}
       </div>}
     </Panel>
@@ -377,18 +399,36 @@ function Owner({ model, tab, t, print }) {
   </Panel>;
 }
 
-export function Portal({ model, busy, send, target, tab: selected, go, print, help, tenantMobileNav = false }) {
+const tenantPageTitles = {
+  Balance: 'Your home', History: 'Payment history', Statements: 'Your statements', Help: 'How can we help?', Notices: 'Your notices',
+};
+
+export function PortalContextHeader({ title, property, unit, contexts = [], contextValue, onContextChange, headingRef, t }) {
+  const hasSwitcher = contexts.length > 1;
+  const contextLabel = context => [context.property, context.role === 'tenant' ? context.label : t(roles[context.role] ?? context.role)]
+    .filter(Boolean).join(' · ');
+  return <header className="pilot-book-head portal-context-header">
+    <div className="portal-context-heading">
+      {hasSwitcher ? <label className="pilot-field portal-context-switcher"><span>{t('Property or access')}</span>
+        <select aria-label={t('Choose property or access')} value={contextValue} onChange={event => onContextChange(event.target.value)}>
+          {contexts.map(context => <option key={context.value} value={context.value}>{contextLabel(context)}</option>)}
+        </select>
+      </label> : <p className="pilot-kicker">{[property, unit].filter(Boolean).join(' · ')}</p>}
+      <h1 ref={headingRef} tabIndex={-1}>{t(title)}</h1>
+    </div>
+  </header>;
+}
+
+export function Portal({ model, busy, send, target, tab: selected, go, print, help, tenantMobileNav = false,
+  locale = 'en', contexts = [], selectContext }) {
   const { role } = model;
   const title = useRef(null);
-  const [locale, setLocale] = useState(() => {
-    try { return localStorage.getItem('houzey.locale.' + model.subject) ?? localStorage.getItem('houzey.locale.' + model.subject + '.' + model.id) ?? model.tenancies[0]?.locale ?? 'en'; }
-    catch { return model.tenancies[0]?.locale ?? 'en'; }
-  });
   const t = value => locale === 'sw' ? swahili[value] ?? value : value;
   const tabs = role === 'tenant' ? [...tenantSections.map(([id]) => id), 'Notices']
     : role === 'caretaker' ? ['Today', 'Units', 'Repairs', 'Follow-ups', 'Expenses', 'Messages'] : ['Overview', 'Statements', 'Activity'];
-  const targetTab = target && (role === 'tenant' ? model.deliveries.some(row => row.id === target) ? 'Notices'
-    : model.finance?.receipts.some(row => row.id === target) ? 'History' : 'Help'
+  const targetTab = target && (role === 'tenant' ? model.finance?.receipts.some(row => row.id === target) ? 'History'
+    : model.repairs.some(row => row.id === target) || model.enquiries?.some(row => row.id === target) ||
+      model.arrears?.disputes?.some(row => row.id === target) ? 'Help' : 'Notices'
     : role === 'caretaker' && (model.threads.some(row => row.id === target) ? 'Messages' : model.expenseRequests.some(row => row.id === target) ? 'Expenses'
       : (model.followUps ?? []).some(row => row.id === target) ? 'Follow-ups' : model.repairs.some(row => row.id === target) ? 'Repairs' : 'Today'));
   const tab = targetTab || (tabs.includes(selected) ? selected : tabs[0]);
@@ -398,19 +438,16 @@ export function Portal({ model, busy, send, target, tab: selected, go, print, he
     title.current?.scrollIntoView({ block: 'start' });
     title.current?.focus({ preventScroll: true });
   };
+  const lease = model.tenancies?.[0];
+  const unit = model.units.find(row => row.id === lease?.unit);
+  const unreadNotices = role === 'tenant' ? model.deliveries.filter(row => !row.read).length : 0;
+  const contextValue = model.id + '::' + (model.membership ?? '');
   return <div className="stack" lang={locale}>
-    <header className="pilot-book-head">
-      <div><p className="pilot-kicker">{t(role === 'tenant' ? 'Tenant portal' : roles[role])}</p>
-        <h1 ref={title} tabIndex={role === 'tenant' ? -1 : undefined}>{model.property}</h1></div>
-      <div className="inline">
-      {role === 'tenant' && <Button icon="bell" onClick={() => change('Notices')}>{t('Notices')}{model.deliveries.length ? ' · ' + model.deliveries.length : ''}</Button>}
-      <label className="pilot-field"><span>Language / Lugha</span><select value={locale} onChange={event => {
-        const next = event.target.value; setLocale(next);
-        try { localStorage.setItem('houzey.locale.' + model.subject, next); } catch {}
-      }}><option value="en">English</option><option value="sw">Kiswahili</option></select></label>
-      </div>
-    </header>
-    {role === 'tenant' ? <TenantTabs active={tab} change={changeTenantTab} t={t} mobile={tenantMobileNav} />
+    {role === 'tenant' ? <PortalContextHeader title={tenantPageTitles[tab] ?? 'Your home'} property={model.property} unit={unit ? unitName(unit) : ''}
+      contexts={contexts} contextValue={contextValue} onContextChange={selectContext} headingRef={title} t={t} /> :
+      <header className="pilot-book-head"><div><p className="pilot-kicker">{t(roles[role])}</p>
+        <h1 ref={title}>{model.property}</h1></div></header>}
+    {role === 'tenant' ? <TenantTabs active={tab} change={changeTenantTab} t={t} mobile={tenantMobileNav} unreadCount={unreadNotices} />
       : <Tabs tabs={tabs} active={tab} change={change} t={t} />}
     {role === 'tenant' ? <Tenant model={model} tab={tab} busy={busy} send={send} target={target} t={t} locale={locale} change={change} help={help}
       print={modelToPrint => print({ ...modelToPrint, property: model.property })} />

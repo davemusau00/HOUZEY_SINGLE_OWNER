@@ -175,18 +175,44 @@ function Workspace({ account, signOut, sessionEnded }) {
   const staffRoute = portalOnly && operationalProperties(workspace, 'portal').length > 0 ? { view: 'portal' } :
     portalOnly && workspace.accountsAdmin ? { view: 'accounts' } : route;
   const canCreate = account.mode !== 'phone' || account.authority === 'owner';
-  const tenantMobileNav = staffRoute.view === 'portal' && !workspace?.staff && !workspace?.accountsAdmin &&
-    workspace?.properties.length > 0 && workspace.properties.every(row => row.memberships?.length && row.memberships.every(item => item.role === 'tenant'));
+  const tenantOnly = !workspace?.staff && !workspace?.accountsAdmin && workspace?.properties.length > 0 &&
+    workspace.properties.every(row => row.memberships?.length && row.memberships.every(item => item.role === 'tenant'));
+  const tenantMobileNav = staffRoute.view === 'portal' && tenantOnly;
   const bottomNav = workspace && (workspace.staff || workspace.accountsAdmin || operationalProperties(workspace, 'portal').length > 0);
   const isPortfolio = portfolioViews.includes(staffRoute.view);
   const operationProperties = operationalProperties(workspace, staffRoute.view);
-  const picked = staffRoute.scope ? operationProperties.find(row => row.id === staffRoute.scope) : operationProperties.length === 1 ? operationProperties[0] : null;
-  const requiresMembership = (picked?.memberships?.length ?? 0) > 1 && !staffRoute.membership;
-  const operation = useResource(account && picked && !requiresMembership ? operationsPath(picked.id, staffRoute.membership) : null,
+  const picked = staffRoute.scope ? operationProperties.find(row => row.id === staffRoute.scope) : operationProperties.length === 1 || staffRoute.view === 'portal' ? operationProperties[0] : null;
+  const pickedMembership = staffRoute.membership ?? (staffRoute.view === 'portal' ? picked?.memberships?.[0]?.id : null);
+  const requiresMembership = (picked?.memberships?.length ?? 0) > 1 && !pickedMembership;
+  const operation = useResource(account && picked && !requiresMembership ? operationsPath(picked.id, pickedMembership) : null,
     workspaceRevision + revision, { retain: true });
   const page = useResource(account ? routePath(staffRoute) : null, isPortfolio ? revision + workspaceRevision : revision,
     { retain: isPortfolio || route.view === 'queue' });
   const portalModel = operation.value && { ...operation.value, subject: account.id };
+  const [locale, setLocale] = useState(() => {
+    try { return localStorage.getItem('houzey.locale.' + account.id) === 'sw' ? 'sw' : 'en'; }
+    catch { return 'en'; }
+  });
+  useEffect(() => {
+    try {
+      const key = 'houzey.locale.' + account.id;
+      const saved = localStorage.getItem(key);
+      if (saved === 'en' || saved === 'sw') { setLocale(saved); return; }
+      if (portalModel?.role !== 'tenant') return;
+      const legacyKey = key + '.' + portalModel.id;
+      const legacy = localStorage.getItem(legacyKey);
+      if (legacy === 'en' || legacy === 'sw') setLocale(legacy);
+      if (legacy === 'en' || legacy === 'sw') {
+        localStorage.setItem(key, legacy);
+        localStorage.removeItem(legacyKey);
+      }
+    } catch { /* Locale preference is optional when browser storage is unavailable. */ }
+  }, [account.id, portalModel?.id, portalModel?.role]);
+  const changeLocale = next => {
+    if (!['en', 'sw'].includes(next)) return;
+    setLocale(next);
+    try { localStorage.setItem('houzey.locale.' + account.id, next); } catch { /* The setting still applies for this session. */ }
+  };
   const learning = useResource(account ? '/learning' : null, learningRevision);
   const progress = [...(learning.value ?? []).filter(row => !savedProgress.some(saved => saved.key === row.key)), ...savedProgress];
   const intro = learningStatus(progress, orientation);
@@ -403,9 +429,13 @@ function Workspace({ account, signOut, sessionEnded }) {
     flushSync(() => setDocumentToPrint(model));
     window.print();
   };
+  const portalContexts = operationalProperties(workspace, 'portal').flatMap(property => operationalMemberships(property, 'portal').map(item => ({
+    value: property.id + '::' + (item.id ?? ''), propertyId: property.id, property: property.name, membership: item.id ?? null,
+    role: item.role, label: item.label,
+  })));
   const operationPage = <OperationsPage route={staffRoute} model={portalModel} properties={operationProperties} go={go}
     openBook={openBook} send={sendOperation} saveKcbOnboarding={saveKcbOnboarding} busy={busy} print={print} help={help}
-    canCreate={canCreate} tenantMobileNav={tenantMobileNav} />;
+    canCreate={canCreate} tenantMobileNav={tenantMobileNav} tenantOnly={tenantOnly} locale={locale} contexts={portalContexts} />;
   const openAlert = item => {
     if (item.accountReset) {
       go({ view: 'accounts', target: item.target });
@@ -467,9 +497,9 @@ function Workspace({ account, signOut, sessionEnded }) {
       </div>}
     </div></header>
 
-    <main className={'pilot-layout' + (bottomNav ? ' pilot-layout--bottom-nav' : '')} id="pilot-main">
+    <main className={'pilot-layout' + (bottomNav ? ' pilot-layout--bottom-nav' : '') + (tenantOnly ? ' pilot-layout--tenant-only' : '')} id="pilot-main">
       <WorkspaceNavigation view={staffRoute.view} workspace={workspace} canCreate={canCreate} navigate={navigateWorkspace}
-        busy={busy} tenantMobileNav={tenantMobileNav} moreOpen={dialog?.kind === 'navigation'}
+        busy={busy} tenantMobileNav={tenantMobileNav} tenantOnly={tenantOnly} moreOpen={dialog?.kind === 'navigation'}
         openMore={() => setDialog({ kind: 'navigation' })} closeMore={closeDialog} />
       <div className="pilot-main stack" tabIndex={-1} ref={mainContent}>
         {!online && <p className="pilot-info" role="status">Youâ€™re offline. Displayed records may be out of date. Reconnect before sending changes.</p>}
@@ -550,6 +580,7 @@ function Workspace({ account, signOut, sessionEnded }) {
     {tour && <TourCard key={tour.id} tour={tour} progress={progress} save={saveLearning} book={book}
       close={() => { setTour(null); setFocus({}); }} openGuide={help} />}
     {dialog?.kind === 'account' && <AccountMenu key={dialog.section} account={account} anchor={accountAnchor} section={dialog.section}
+      locale={locale} onLocaleChange={changeLocale}
       context={picked ? [roles[picked.role], picked.name].filter(Boolean).join(' · ') : workspace?.staff ? 'Management workspace' : undefined}
       open={section => setDialog({ kind: 'account', section })} close={closeDialog} closeMenu={overlay.closeAccountMenu}
       setDirty={overlay.setDirty} setLocked={overlay.setLocked} signOut={signOut} sessionEnded={sessionEnded}

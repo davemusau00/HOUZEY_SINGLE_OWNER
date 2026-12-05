@@ -9,6 +9,7 @@ import { digest } from '../server/books/commands.mjs';
 import { dueState } from '../shared/due-intelligence.mjs';
 import { todayInKenya } from '../shared/operations.mjs';
 import { tenantDestination } from '../server/operations/collections.mjs';
+import { noticeDeliveryTime } from '../shared/notices.mjs';
 
 const origin = 'https://houzey.test';
 const owner = 'acacia-operator';
@@ -25,6 +26,15 @@ const propertyConfig = {
   owner: 'Acacia Owner', operator: 'Acacia Property Services', mandate: 'AUTH-2026',
   bankAlias: 'acacia-bank', paybillAlias: 'acacia-paybill', feeBps: 0,
 };
+
+test('notice delivery dates require a real delivery timestamp and never reuse draft creation time', () => {
+  assert.equal(noticeDeliveryTime({ status: 'draft', at: '2026-12-01T08:00:00.000Z' }), null);
+  assert.equal(noticeDeliveryTime({ status: 'delivered', at: '2026-12-01T08:00:00.000Z' }), null);
+  assert.equal(noticeDeliveryTime({ status: 'delivered', deliveredAt: '2026-12-02T09:30:00.000Z', at: '2026-12-01T08:00:00.000Z' }),
+    '2026-12-02T09:30:00.000Z');
+  assert.equal(noticeDeliveryTime({ status: 'delivered', attempts: [{ at: '2026-12-03T10:00:00.000Z', result: 'delivered' }] }),
+    '2026-12-03T10:00:00.000Z');
+});
 
 async function call(db, path, { subject = owner, body, status = 200, key = crypto.randomUUID() } = {}) {
   const request = new Request(origin + '/api/v1' + path, body === undefined ? {} : {
@@ -310,7 +320,8 @@ test('broadcasts snapshot a scoped audience, revalidate access, deliver privatel
     const delivered = await call(db, opPath(p) + '/campaigns/' + draft.target, { subject: manager });
     assert.equal(delivered.campaign.status, 'delivered');
     assert.equal(delivered.campaign.delivered, 2);
-    assert.equal(delivered.campaign.unread, 2);
+    assert.equal(delivered.campaign.opened, 0);
+    assert.equal(delivered.campaign.notOpened, 2);
     const audit = (await db.prepare(`select actor,action,summary,target from erp_operations_event where property_id=? and action='campaign-confirm' and target=?`)
       .bind(p.id, draft.target).all()).results[0];
     assert.equal(audit.actor, manager);
@@ -319,14 +330,39 @@ test('broadcasts snapshot a scoped audience, revalidate access, deliver privatel
     assert.equal((await view(db, p, delegated)).deliveries.length, 1);
     const tenantJson = JSON.stringify(await view(db, p, firstTenant));
     assert.equal(tenantJson.includes('Broadcast Tenant Two'), false);
-    const firstAlert = (await view(db, p, firstTenant)).alerts.find(row => row.title === 'Property announcement');
-    await ops(db, p, 'alert-read', { id: firstAlert.id }, { subject: firstTenant });
-    assert.equal((await call(db, opPath(p) + '/campaigns/' + draft.target, { subject: manager })).campaign.unread, 2);
+    const unrelatedAlert = { id: crypto.randomUUID(), subject: firstTenant, title: 'Repair update', view: 'repairs', target: crypto.randomUUID(), at: new Date().toISOString(), read: false };
+    const stored = await db.prepare('select data_json from erp_operations where property_id=?').bind(p.id).first();
+    const storedData = JSON.parse(stored.data_json);
+    storedData.alerts.push(unrelatedAlert);
+    await db.prepare('update erp_operations set data_json=? where property_id=?').bind(JSON.stringify(storedData), p.id).run();
+    const unrelatedBefore = (await view(db, p, firstTenant)).alerts.filter(row => row.id === unrelatedAlert.id);
+    assert.equal(unrelatedBefore[0].read, false);
+    const secondTenantNotice = (await view(db, p, secondTenant)).deliveries[0];
+    await ops(db, p, 'notice-read', { id: secondTenantNotice.id }, { subject: firstTenant, status: 404 });
+    await ops(db, p, 'notices-read-all', {}, { subject: manager, status: 403 });
+    await ops(db, p, 'notices-read-all', {}, { subject: firstTenant });
+    const firstNoticeAfterMarkAll = (await view(db, p, firstTenant)).deliveries[0];
+    assert.equal(firstNoticeAfterMarkAll.read, true);
+    assert.ok(firstNoticeAfterMarkAll.readAt);
+    assert.equal(firstNoticeAfterMarkAll.openedAt, null);
+    assert.deepEqual((await view(db, p, firstTenant)).alerts.find(row => row.id === unrelatedAlert.id).read, false);
+    assert.equal((await call(db, opPath(p) + '/campaigns/' + draft.target, { subject: manager })).campaign.opened, 0);
     const sharedAlert = (await view(db, p, delegated)).alerts.find(row => row.title === 'Property announcement');
     await ops(db, p, 'alert-read', { id: sharedAlert.id }, { subject: delegated });
     const read = await call(db, opPath(p) + '/campaigns/' + draft.target, { subject: manager });
-    assert.equal(read.campaign.read, 1);
-    assert.equal(read.campaign.unread, 1);
+    assert.equal(read.campaign.opened, 1);
+    assert.equal(read.campaign.notOpened, 1);
+    assert.equal(read.recipients.find(row => row.tenancy === first).opened, true);
+    assert.equal(read.recipients.find(row => row.tenancy === second).opened, false);
+    assert.equal(read.recipients.find(row => row.tenancy === first).read, undefined);
+    const repeatDraft = await ops(db, p, 'campaign-draft', { template: 'announcement', locale: 'tenant', audience }, { subject: manager });
+    assert.equal((await view(db, p, firstTenant)).deliveries.length, 1);
+    await ops(db, p, 'campaign-preview', { id: repeatDraft.target }, { subject: manager });
+    await ops(db, p, 'campaign-confirm', { id: repeatDraft.target }, { subject: manager });
+    const repeated = (await view(db, p, firstTenant)).deliveries.filter(row => row.title === 'Property announcement');
+    assert.equal(repeated.length, 2);
+    assert.equal(new Set(repeated.map(row => row.id)).size, 2);
+    assert.ok(repeated.every(row => row.deliveredAt));
     await ops(db, p, 'campaign-confirm', { id: draft.target }, { subject: manager, status: 409 });
     await call(db, opPath(otherProperty) + '/campaigns/' + draft.target, { subject: outsider, status: 404 });
     await call(db, opPath(p) + '/campaigns', { subject: firstTenant, status: 404 });

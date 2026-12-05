@@ -115,11 +115,28 @@ Keep these deferrals visible in release evidence. Record separately any scenario
 | UX-01 | P0 | Every P0 screen has actual backend, loading/empty/error/forbidden/success states, mobile and keyboard usability. |
 | HELP-01 | P1 | Role-specific onboarding and help explain actual workflow including wrong payment, printer, offline and caretaker approval. |
 
+## Tenant interface and notice inbox acceptance (TEN-UX-01 to TEN-UX-10)
+
+These cases cover the local tenant interface refactor. Production walkthrough records do not count as tenant acceptance or real finance evidence. Test status and evidence are tracked in [the v0.9.5 acceptance tracker](refactor-v0.9.5/reference-pack/acceptance_tracker.csv).
+
+| ID | Priority | Scenario and pass condition |
+|---|---|---|
+| TEN-UX-01 | P0 | A tenant-only account sees tenant navigation without staff workspace links; the tenant tab bar remains reachable on mobile. |
+| TEN-UX-02 | P0 | The property/context selector lists only current authorised memberships and switching context reloads tenancy-scoped data. |
+| TEN-UX-03 | P0 | Opening, reading and mark-all-read update server-side state for the current account and tenancy only; counts survive reload. |
+| TEN-UX-04 | P0 | Notice delivery time comes from a successful delivery timestamp or attempt; draft creation time is never presented as delivery. |
+| TEN-UX-05 | P0 | Separate notices with identical content retain separate identity, read state and navigation targets. |
+| TEN-UX-06 | P1 | Notice search, unread/read and category filters compose; empty states are clear and resettable. |
+| TEN-UX-07 | P0 | Desktop inbox uses a split reader; narrow layouts open a single reader with a working back action, restored focus and no page-level horizontal overflow. |
+| TEN-UX-08 | P0 | An inaccessible or invalid notice target shows an unavailable state and does not disclose another tenancy's content. |
+| TEN-UX-09 | P1 | Interface language preference remains account-scoped across authorised property contexts; changing it does not rewrite the authored notice. |
+| TEN-UX-10 | P0 | A tenant payment enquiry, repair request or eligible bill dispute persists with its server ID/status and returns to the matching scoped Help record. |
+
 ## P0 structured collection reference acceptance (REF-01 to REF-26)
 
-These cases extend `PAY-01`, `PAY-05`, `PAY-09`, `TEN-01`, `REP-03` and `ALERT-03`. Local candidate status and evidence are recorded in `docs/COLLECTION_REFERENCE_SYSTEM.md`; this work is not deployed and does not configure a live payment destination.
+These cases extend `PAY-01`, `PAY-05`, `PAY-09`, `TEN-01`, `REP-03` and `ALERT-03`. The structured-reference code is included in active release `0.9.5-227684c`; local scenario status and evidence remain in `docs/COLLECTION_REFERENCE_SYSTEM.md`. No live destination is configured, and the fabricated Jacaranda records do not count as real statement or tenant acceptance evidence.
 
-Local verification: `npm run verify` passed 73 unit/integration tests, production client/Worker build and compiled smoke checks. `npm run test:e2e` passed 10 Edge scenarios on the fictional in-memory rehearsal. REF-01 to REF-25 have local pass evidence; REF-26 is Partial because each newly added Connect template variable does not yet have a dedicated rendered-variable browser scenario. See the [P0 implementation record](COLLECTION_REFERENCE_SYSTEM.md) and the two [captured local screens](refactor-v0.9.5/evidence/structured-reference-settings.png), [tenant copy view](refactor-v0.9.5/evidence/tenant-payment-copy-mobile.png). Production remains Slice 04 and was not touched.
+Local verification: `npm run verify` passed 73 unit/integration tests, production client/Worker build and compiled smoke checks. `npm run test:e2e` passed 10 Edge scenarios on the fictional in-memory rehearsal. REF-01 to REF-25 have local pass evidence; REF-26 is Partial because each newly added Connect template variable does not yet have a dedicated rendered-variable browser scenario. See the [P0 implementation record](COLLECTION_REFERENCE_SYSTEM.md) and the two [captured local screens](refactor-v0.9.5/evidence/structured-reference-settings.png), [tenant copy view](refactor-v0.9.5/evidence/tenant-payment-copy-mobile.png). The structured-reference code is deployed, but the Jacaranda Court aliases remain pending and there is no actual KCB destination or real tenant mapping. The tenant inbox/mobile-navigation refactor is still local.
 
 | ID | Priority | Scenario and pass condition |
 |---|---|---|

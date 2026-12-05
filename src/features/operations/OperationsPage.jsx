@@ -43,10 +43,11 @@ export const operationalProperties = (workspace, view) => (workspace?.properties
 function focusOperationTarget(target, block = 'nearest') {
   const element = document.getElementById(target);
   if (!element) return;
-  const disclosure = element.closest('details');
+  const notice = element.matches('.notice-reader');
+  const disclosure = notice ? null : element.closest('details');
   if (disclosure) disclosure.open = true;
   element.scrollIntoView({ block });
-  (element.querySelector(':scope > summary') ?? element).focus({ preventScroll: true });
+  (notice ? element.querySelector('h2') : element.querySelector(':scope > summary') ?? element).focus({ preventScroll: true });
 }
 
 function PropertySettings({ model, target, go, send, saveKcbOnboarding, busy, help }) {
@@ -73,7 +74,7 @@ function PropertySettings({ model, target, go, send, saveKcbOnboarding, busy, he
 }
 
 export default function OperationsPage({
-  route, model, properties, go, openBook, send, saveKcbOnboarding, busy, print, help, canCreate, tenantMobileNav,
+  route, model, properties, go, openBook, send, saveKcbOnboarding, busy, print, help, canCreate, tenantMobileNav, tenantOnly, locale, contexts,
 }) {
   const { view, target } = route;
   const targetReady = view !== 'census' || target === 'new-unit-check' || model?.census?.some(check => check.id === target);
@@ -99,7 +100,7 @@ export default function OperationsPage({
       <p className="muted">This account has no matching property access. Ask the property operator to activate the relevant access.</p>
     </Panel>;
   }
-  const selectedProperty = properties.find(row => row.id === route.scope) ?? (properties.length === 1 ? properties[0] : null);
+  const selectedProperty = properties.find(row => row.id === route.scope) ?? (properties.length === 1 || view === 'portal' ? properties[0] : null);
   if (!selectedProperty) return <Panel title="Choose a property" subtitle="Select the property you want to work in.">
     <div className="pilot-help-list">{properties.map(property => <button type="button" className="pilot-help-option" key={property.id}
       onClick={() => go({ view, scope: property.id })}><span><strong>{property.name}</strong>
@@ -107,7 +108,7 @@ export default function OperationsPage({
   </Panel>;
   const selected = selectedProperty.id;
   const allowedContexts = operationalMemberships(selectedProperty, view);
-  if ((selectedProperty.memberships?.length ?? 0) > 1 && !route.membership) return <Panel title="Choose your access" subtitle="This account has more than one role or tenancy in this property. Choose the context for this visit.">
+  if ((selectedProperty.memberships?.length ?? 0) > 1 && !route.membership && view !== 'portal') return <Panel title="Choose your access" subtitle="This account has more than one role or tenancy in this property. Choose the context for this visit.">
     <div className="pilot-help-list">{allowedContexts.map(item => <button type="button" className="pilot-help-option" key={item.id}
       onClick={() => go({ ...route, scope: selected, membership: item.id })}><span><strong>{roles[item.role]}</strong>
         <small>{item.label}</small></span></button>)}</div>
@@ -117,7 +118,7 @@ export default function OperationsPage({
   const props = { model, target, send, busy, go, openBook, help };
   return <div className="stack" id={'pilot-ops-' + view} tabIndex={-1}>
     {view === 'settings' && <header className="pilot-book-head"><h1>Property settings</h1></header>}
-    {!financial && <div className="ops-filter-bar">
+    {!financial && !(view === 'portal' && (tenantOnly || model?.role === 'tenant')) && <div className="ops-filter-bar">
       <PropertyPicker properties={properties} selected={model?.id ?? selected} choose={scope => go({ view, scope })} />
       {model && view !== 'portal' && <Tag tone="blue" dot={false}>{roles[model.role]}</Tag>}
     </div>}
@@ -141,6 +142,11 @@ export default function OperationsPage({
     {content && view === 'settings' && <PropertySettings {...props} saveKcbOnboarding={saveKcbOnboarding} />}
     {content && view === 'payments' && <><Enquiries {...props} /><ArrearsDesk {...props} /></>}
     {content && view === 'owner-finance' && <><SpendingRequests {...props} /><Expenses {...props} /></>}
-    {content && view === 'portal' && <Portal key={model.id} {...props} tab={route.tab} print={print} tenantMobileNav={tenantMobileNav} />}
+    {content && view === 'portal' && <Portal key={model.id + ':' + model.membership} {...props} tab={route.tab} print={print}
+      tenantMobileNav={tenantMobileNav} locale={locale} contexts={contexts}
+      selectContext={value => {
+        const context = contexts.find(item => item.value === value);
+        if (context) go({ view: 'portal', scope: context.propertyId, membership: context.membership, tab: route.tab });
+      }} />}
   </div>;
 }

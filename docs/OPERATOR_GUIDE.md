@@ -19,9 +19,17 @@ Tenants use the same sign-in address. Once you activate their tenancy access, th
 5. Invite tenants through **Login accounts**, then make the exact tenancy grant in **Property settings → Property access**. Share activation or property invitation links privately. Ask the first tenant to confirm their instructions, balance and available documents from a phone. Repeat for the other PayBill channel where applicable.
 6. Keep using receiving statements to verify payments and allocate them to the intended tenancy. A tenant payment enquiry stays pending until Finance verifies the receiving transaction. Use **Messages → Tenant notices** for in-app notices. **Property settings → Integrations** shows SMS disabled and the current manual or BUNI onboarding status for each approved channel.
 
-### Structured PayBill references — local candidate only
+### Current production walkthrough records
 
-This workflow is implemented on the local `refactor/v0.9.5-experience` candidate and is not in the live Slice 04 release. Do not expect these controls on production or change a production PayBill configuration until a separate release is approved.
+The live owner workspace already contains **Jacaranda Court** for a complete records-to-reports walkthrough: Blocks A (12 units), B (18) and C (24); 39 current tenancies; 15 vacancies; 12 former-tenancy history records; November and December 2026 reporting books; 18 reconciled receipts across two channels; three unconfirmed claims; and 48 water/electricity readings awaiting review. Choose Jacaranda Court and December 2026 in **Reports** to inspect collection pace, channel totals, occupancy, balances and unit-level meter review counts.
+
+The payment records were reconciled by the application against owner-authorized **fabricated** statement rows. HOUZEY records them as verified within that evidence workflow, but no bank or PayBill provider confirmed that funds were received. Do not use these receipts, claims or balances to manage an actual tenancy or make a financial decision. The November book is closed; December remains open. The meter readings are fictional and pending; take physical readings before approving them or using them for billing. The 12 former tenancies have no portal access. No tenant accounts or grants were created for Jacaranda Court.
+
+Do not add real tenant grants or configure live collection instructions on this property until the owner has replaced and independently checked the fictional tenancy, payment and meter records. No production KCB channel or credential has been configured. The interface has no walkthrough banner. Audit and source records retain fictional provenance so these entries are not mistaken for provider-confirmed transactions.
+
+### Structured PayBill references — code deployed, live setup still pending
+
+The structured reference controls are included in production release `0.9.5-227684c`. No actual bank-confirmed PayBill destination, account prefix, block code or tenant mapping is configured for Jacaranda Court. Use the review flow only after the receiving account, legal holder and format have been confirmed with the bank; do not use the fictional collection aliases in tenant instructions.
 
 The candidate uses `{account_prefix}#{building_code}{house_number}`. House numbers are registered as text, so keep leading zeroes. Building codes must be explicitly assigned to existing blocks; they are never inferred from the building name.
 

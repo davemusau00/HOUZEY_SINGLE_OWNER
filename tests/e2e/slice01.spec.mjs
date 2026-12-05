@@ -9,7 +9,7 @@ async function signIn(page, identity = 'owner') {
   await page.getByLabel('Mobile phone number').fill(phone);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: identity === 'tenant' ? 'Choose a property' : 'Today' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: identity === 'tenant' ? 'Your home' : 'Today' })).toBeVisible();
 }
 
 test('account overlay stays in place and closes on outside click, Escape, Back and Forward', async ({ page }) => {
@@ -169,7 +169,7 @@ test('workspace has no page overflow at supported responsive widths', async ({ p
 test('tenant context, self-service, notices, statements and language work on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'tenant');
-  const noticeAlertId = await page.evaluate(async () => {
+  const noticeTarget = await page.evaluate(async () => {
     const workspace = await fetch('/api/v1/workspace').then(response => response.json());
     const property = workspace.properties.find(row => row.name === 'Acacia Court');
     const membership = property?.memberships?.find(row => row.role === 'tenant');
@@ -177,28 +177,47 @@ test('tenant context, self-service, notices, statements and language work on mob
     const model = await fetch(`/api/v1/properties/${property.id}/operations?membership=${encodeURIComponent(membership.id)}`)
       .then(response => response.json());
     const notice = model.deliveries.find(row => row.title === 'Welcome to Acacia Court');
-    return workspace.alerts.find(row => row.target === notice?.id)?.id ?? null;
+    return { propertyId: property.id, membershipId: membership.id, noticeId: notice?.id,
+      alertId: workspace.alerts.find(row => row.target === notice?.id)?.id ?? null };
   });
-  expect(noticeAlertId).toBeTruthy();
-  await page.goto('/?notice=' + encodeURIComponent(noticeAlertId));
-  await expect(page.getByRole('heading', { name: 'Acacia Court' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Notices' })).toBeVisible();
-  await expect(page.getByText('Welcome to Acacia Court')).toBeVisible();
+  expect(noticeTarget?.alertId).toBeTruthy();
+  await page.goto('/?notice=' + encodeURIComponent(noticeTarget.alertId));
+  await expect(page.getByRole('heading', { name: 'Your notices' })).toBeVisible();
+  await expect(page.locator('.notice-reader-title')).toHaveText('Welcome to Acacia Court');
+  await expect(page.locator('details')).toHaveCount(0);
   await expect.poll(() => page.evaluate(async id => {
-    const workspace = await fetch('/api/v1/workspace').then(response => response.json());
-    return workspace.alerts.find(row => row.id === id)?.read;
-  }, noticeAlertId)).toBe(true);
+    const model = await fetch(`/api/v1/properties/${id.propertyId}/operations?membership=${encodeURIComponent(id.membershipId)}`)
+      .then(response => response.json());
+    return model.deliveries.find(row => row.id === id.noticeId);
+  }, noticeTarget).then(row => row?.read && row?.openedAt)).toBeTruthy();
+  await page.getByRole('button', { name: 'Back to notices' }).click();
+  await expect(page.locator('.notice-list-pane')).toBeVisible();
+  await expect(page.locator('.notice-card')).toHaveCount(1);
+  await page.screenshot({ path: 'test-results/experience-slice-01/evidence/tenant-notices-mobile-390.png', fullPage: true });
+  await page.getByRole('searchbox', { name: 'Search notices' }).fill('issued bill');
+  await expect(page.locator('.notice-card')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Unread', exact: true }).click();
+  await expect(page.getByText('No unread notices.')).toBeVisible();
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await page.getByRole('button', { name: 'General', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search notices' }).fill('nothing should match');
+  await expect(page.getByText('No notices match your search.')).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search notices' }).fill('');
+  await page.locator('.notice-card').click();
+  await expect(page.locator('.notice-reader')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to notices' }).click();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-notice-id'))).toBe(noticeTarget.noticeId);
   await page.getByRole('button', { name: 'Rent', exact: true }).click();
   await expect(page.locator('.ops-tenant-bottom-nav')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rent', exact: true })).toBeVisible();
   await expect(page.locator('.ops-tenant-finance .ops-rent-balance strong')).toBeVisible();
   await page.screenshot({ path: 'test-results/experience-slice-01/evidence/tenant-rent-mobile.png', fullPage: true });
 
-  await page.getByRole('button', { name: /Notices/ }).click();
-  await expect(page.getByRole('heading', { name: 'Notices' })).toBeVisible();
+  await page.locator('.ops-tenant-bottom-nav').getByRole('button', { name: /Notices/ }).click();
+  await expect(page.getByRole('heading', { name: 'Your notices' })).toBeVisible();
   await expect(page.getByText('Welcome to Acacia Court')).toBeVisible();
   await page.getByRole('button', { name: 'History', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Payment history' })).toBeVisible();
   await expect(page.getByText('Welcome to Acacia Court')).toHaveCount(0);
   await expect(page.locator('.ops-receipt-list')).toBeVisible();
 
@@ -227,8 +246,9 @@ test('tenant context, self-service, notices, statements and language work on mob
   await expect(page.getByRole('dialog', { name: 'Request a repair' })).toBeHidden();
   await expect(page.getByText('E2E tenant repair request')).toBeVisible();
 
-  await page.getByLabel('Property').selectOption({ label: 'Jacaranda Court' });
-  await expect(page.getByRole('heading', { name: 'Jacaranda Court' })).toBeVisible();
+  const jacarandaValue = await page.getByLabel('Choose property or access').locator('option').filter({ hasText: 'Jacaranda Court' }).getAttribute('value');
+  await page.getByLabel('Choose property or access').selectOption(jacarandaValue);
+  await expect(page.locator('.portal-context-heading')).toContainText('Jacaranda Court');
   await page.getByRole('button', { name: 'Help', exact: true }).click();
   await page.getByRole('button', { name: /Dispute a bill/ }).click();
   await expect(page.getByRole('dialog', { name: 'Dispute a bill' })).toBeVisible();
@@ -254,17 +274,56 @@ test('tenant context, self-service, notices, statements and language work on mob
   })).toBe(false);
   await page.getByRole('button', { name: 'Close dialog' }).click();
 
-  await page.getByLabel('Language / Lugha').selectOption('sw');
-  await page.getByLabel('Property').selectOption({ label: 'Acacia Court' });
-  await expect(page.getByRole('heading', { name: 'Acacia Court' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Kodi', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Taarifa', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'My HOUZEY account' }).click();
+  await page.getByRole('button', { name: /Language/ }).click();
+  await page.getByRole('radio', { name: 'Kiswahili' }).check();
+  await expect(page.getByRole('heading', { name: 'Tunawezaje kukusaidia?' })).toBeVisible();
+  const acaciaValue = await page.getByLabel('Chagua jengo au ruhusa').locator('option').filter({ hasText: 'Acacia Court' }).getAttribute('value');
+  await page.getByLabel('Chagua jengo au ruhusa').selectOption(acaciaValue);
+  await expect(page.locator('.portal-context-heading')).toContainText('Acacia Court');
+  const tenantMobileNav = page.locator('.ops-tenant-bottom-nav');
+  await expect(tenantMobileNav.getByRole('button', { name: 'Kodi', exact: true })).toBeVisible();
+  await expect(tenantMobileNav.getByRole('button', { name: 'Matangazo', exact: true })).toBeVisible();
+  await tenantMobileNav.getByRole('button', { name: 'Matangazo', exact: true }).click();
+  await page.locator('.notice-card').click();
+  await expect(page.locator('.notice-reader-title')).toHaveText('Welcome to Acacia Court');
+  await expect(page.locator('.notice-reader-body')).toContainText('issued bill');
 
   for (const width of [320, 360, 390, 412, 768]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
       .toBeLessThanOrEqual(1);
   }
+});
+
+test('tenant notice inbox keeps a desktop split reader and responsive property context', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, 'tenant');
+  const context = await page.evaluate(async () => {
+    const workspace = await fetch('/api/v1/workspace').then(response => response.json());
+    const property = workspace.properties.find(row => row.name === 'Acacia Court');
+    const membership = property?.memberships?.find(row => row.role === 'tenant');
+    if (!property || !membership) return null;
+    const model = await fetch(`/api/v1/properties/${property.id}/operations?membership=${encodeURIComponent(membership.id)}`)
+      .then(response => response.json());
+    const notice = model.deliveries.find(row => row.title === 'Welcome to Acacia Court');
+    return { propertyId: property.id, membershipId: membership.id, noticeId: notice?.id };
+  });
+  expect(context?.noticeId).toBeTruthy();
+  await page.goto(`/?view=portal&scope=${encodeURIComponent(context.propertyId)}&membership=${encodeURIComponent(context.membershipId)}&tab=Notices&target=${encodeURIComponent(context.noticeId)}`);
+  await expect(page.getByRole('heading', { name: 'Your notices' })).toBeVisible();
+  await expect(page.locator('.notice-list-pane')).toBeVisible();
+  await expect(page.locator('.notice-reader-title')).toHaveText('Welcome to Acacia Court');
+  await expect(page.locator('.workspace-nav')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/experience-slice-01/evidence/tenant-notices-desktop-1440.png', fullPage: true });
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(page.locator('.responsive-notice-inbox')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.notice-list-pane')).toHaveCount(0);
+  await expect(page.locator('.notice-reader')).toBeVisible();
+  await page.goto(`/?view=portal&scope=${encodeURIComponent(context.propertyId)}&membership=${encodeURIComponent(context.membershipId)}&tab=Notices&target=00000000-0000-4000-8000-000000000000`);
+  await expect(page.getByText('This notice is unavailable.')).toBeVisible();
 });
 
 test('caretaker home prioritizes scoped field tasks, review status and local drafts', async ({ page }) => {
@@ -408,14 +467,16 @@ test('structured PayBill settings require a second reviewer and keep tenant copy
   try {
     const tenantPage = await tenantContext.newPage();
     await signIn(tenantPage, 'tenant');
-    await tenantPage.getByRole('button', { name: 'Acacia Court Tenant' }).click();
-    await expect(tenantPage.getByRole('heading', { name: 'Acacia Court' })).toBeVisible();
+    await expect(tenantPage.getByRole('heading', { name: 'Your home' })).toBeVisible();
+    await expect(tenantPage.locator('.portal-context-heading')).toContainText('Acacia Court');
     await expect(tenantPage.getByText('TEST123#NORTHB04', { exact: true })).toBeVisible();
     await expect(tenantPage.getByRole('button', { name: 'Copy PayBill number' })).toBeVisible();
     await expect(tenantPage.getByRole('button', { name: 'Copy account number' })).toBeVisible();
     await expect(tenantPage.getByText(/Open M-PESA, choose Lipa na M-PESA/)).toBeVisible();
     await tenantPage.screenshot({ path: 'test-results/experience-slice-01/evidence/tenant-payment-copy-mobile.png', fullPage: true });
-    await tenantPage.getByLabel('Language / Lugha').selectOption('sw');
+    await tenantPage.getByRole('button', { name: 'My HOUZEY account' }).click();
+    await tenantPage.getByRole('button', { name: /Language/ }).click();
+    await tenantPage.getByRole('radio', { name: 'Kiswahili' }).check();
     await expect(tenantPage.getByRole('button', { name: 'Nakili nambari ya PayBill' })).toBeVisible();
     await expect(tenantPage.getByRole('button', { name: 'Nakili nambari ya akaunti' })).toBeVisible();
     await expect(tenantPage.getByText(/Fungua M-PESA/)).toBeVisible();

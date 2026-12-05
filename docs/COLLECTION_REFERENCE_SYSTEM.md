@@ -1,6 +1,6 @@
 # P0-FIN-REF: Structured PayBill references and building routing
 
-**Priority:** P0. **Status:** local implementation and verification complete for the coded scope on `refactor/v0.9.5-experience`. This candidate is not deployed. Live remains Slice 04 (`0.9.5-0763ea1`); production payment configuration and tenant records were not changed.
+**Priority:** P0. **Status:** the structured-reference code is included in the active production release `0.9.5-227684c`; actual account configuration and tenant reference migration remain pending. Local scenarios verify the coded scope on `refactor/v0.9.5-experience`. The fictional Jacaranda Court seed uses pending collection aliases and no live PayBill destination.
 
 ## Confirmed format and privacy boundary
 
@@ -10,7 +10,7 @@ House numbers are strings. Leading zeroes and approved internal punctuation are 
 
 ## Baseline and affected workflows
 
-The implementation started from clean feature-branch commit `075b1d48be913301466eea81e8213e87beb22221`. Slice 04 was verified at baseline with 64 automated tests, production build and compiled smoke, and 9 Edge browser tests. Current P0 candidate verification is recorded below. The production system remains on the Slice 04 release and is outside this implementation.
+The implementation started from clean feature-branch commit `075b1d48be913301466eea81e8213e87beb22221`. Slice 04 was verified at baseline with 64 automated tests, production build and compiled smoke, and 9 Edge browser tests. The structured-reference code is now present in the active production release; the tenant inbox and mobile-navigation refactor that followed it remains local and is not deployed.
 
 | Workflow | Existing path | Baseline state | P0 change |
 |---|---|---|---|
@@ -75,7 +75,7 @@ Implemented the shared collection-reference validator and server generator; expl
 | `npm run test:e2e` | 10 Microsoft Edge scenarios passed using the in-memory SQLite rehearsal, including structured channel review, migration review and mobile tenant instructions. |
 | Browser evidence | [Structured channel settings](refactor-v0.9.5/evidence/structured-reference-settings.png) and [mobile tenant instructions](refactor-v0.9.5/evidence/tenant-payment-copy-mobile.png). |
 | Schema | No SQL migration; existing versioned/audited operations and register data store settings and history. |
-| Deployment | No deployment or production payment setting change. Live remains Slice 04 (`0.9.5-0763ea1`). |
+| Deployment | Structured-reference code is present in active release `0.9.5-227684c`; no real production PayBill destination or tenant mapping was configured by this work. The owner-authorized fictional seed and snapshots are documented in [production deployment state](PRODUCTION_DEPLOYMENT.md). The subsequent tenant-interface refactor remains local. |
 
 The acceptance tracker records each local REF result. REF-26 remains Partial because there is no dedicated browser assertion for every new Connect-rendered variable. Live KCB onboarding, matching against actual bank statements, owner review of real account instructions, device/browser compatibility and owner acceptance remain release gates.
 
@@ -83,4 +83,4 @@ The acceptance tracker records each local REF result. REF-26 remains Partial bec
 
 The 26 REF scenarios are tracked in `docs/ACCEPTANCE_TESTS.md` and `docs/refactor-v0.9.5/reference-pack/acceptance_tracker.csv`. The local coded scope is verified as described above; production release is not accepted. Tests do not send SMS, push or tenant messages.
 
-Before any future production release, the owner must configure actual bank-confirmed destinations in production through the independent review flow. No production PayBill or tenant reference is changed as part of this development task.
+Before enabling tenant-facing use, the owner must replace or independently validate the fictional walkthrough records, configure actual bank-confirmed destinations through the independent review flow and create only verified tenant access grants. The fictional payment records do not represent actual receiving transactions.

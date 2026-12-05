@@ -210,7 +210,7 @@ function Broadcasts({ model, send, busy }) {
     {detail?.campaign && <Panel title={detail.campaign.template === 'custom' ? 'Custom broadcast' : detail.campaign.template.replaceAll('_', ' ')}
       subtitle={'Status: ' + detail.campaign.status + ' · ' + detail.campaign.intended + ' intended · ' + detail.campaign.eligible + ' eligible · ' + detail.campaign.excluded + ' excluded'}>
       <div className="pilot-metrics">
-        {[[ 'Portal delivered', detail.campaign.delivered ], [ 'Read', detail.campaign.read ], [ 'Unread', detail.campaign.unread ],
+        {[[ 'Portal delivered', detail.campaign.delivered ], [ 'Opened', detail.campaign.opened ], [ 'Not opened', detail.campaign.notOpened ],
           [ 'Push queued', detail.campaign.pushQueued ], [ 'Push provider accepted', detail.campaign.pushAccepted ], [ 'Push failed or expired', detail.campaign.pushFailed ]]
           .map(([label, value]) => <div className="pilot-metric" key={label}><span>{label}</span><strong>{value}</strong></div>)}
       </div>
@@ -223,7 +223,7 @@ function Broadcasts({ model, send, busy }) {
       {detail.recipients?.length > 0 && <div className="pilot-table-wrap" role="region" aria-label="Broadcast recipient preview and delivery history" tabIndex={0}>
         <table className="pilot-table"><thead><tr><th>Tenant</th><th>Unit</th><th>Status</th><th>Reason or read state</th><th>Preview</th></tr></thead>
           <tbody>{detail.recipients.map(row => <tr key={row.tenancy}><th scope="row">{row.tenant}</th><td>{row.unit}</td>
-            <td>{row.status}</td><td>{row.reason ?? (row.status === 'delivered' ? row.read ? 'Read in portal' : 'Delivered in portal; unread' : '')}</td>
+            <td>{row.status}</td><td>{row.reason ?? (row.status === 'delivered' ? row.opened ? 'Opened in portal' : 'Delivered in portal; not opened' : '')}</td>
             <td>{row.title && <details><summary>View rendered message</summary><strong>{row.title}</strong><p>{row.body}</p></details>}</td>
           </tr>)}</tbody>
         </table>

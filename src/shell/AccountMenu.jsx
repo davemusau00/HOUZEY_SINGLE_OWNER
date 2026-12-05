@@ -7,7 +7,17 @@ import { sendJSON } from '../lib/api.mjs';
 import './account-menu.css';
 
 const maskPhone = phone => phone ? phone.slice(0, 4) + ' ••• ••' + phone.slice(-2) : '';
-const titles = { personal: 'Personal information', password: 'Change password', sessions: 'Active sessions', signout: 'Sign out' };
+const titles = { personal: 'Personal information', password: 'Change password', sessions: 'Active sessions', signout: 'Sign out', language: 'Interface language' };
+const swahili = {
+  'Language': 'Lugha', 'Interface language': 'Lugha ya kiolesura', 'English': 'Kiingereza', 'Kiswahili': 'Kiswahili',
+  'Choose interface language': 'Chagua lugha ya kiolesura', 'This changes HOUZEY labels only. Notices remain in the language they were written in.':
+    'Hii hubadilisha maandishi ya HOUZEY pekee. Taarifa hubaki katika lugha zilizoandikwa.',
+  'Personal information': 'Taarifa binafsi', 'Account and contact details': 'Maelezo ya akaunti na mawasiliano',
+  'Notifications': 'Arifa', 'Manage push on this device': 'Dhibiti arifa za push kwenye kifaa hiki',
+  'Change password': 'Badilisha nenosiri', 'Update your sign-in credentials': 'Sasisha taarifa zako za kuingia',
+  'Active sessions': 'Vifaa vilivyoingia', 'Review and sign out devices': 'Kagua na utoe vifaa', 'Help & support': 'Msaada', 'Sign out': 'Toka',
+  'Back to account': 'Rudi kwenye akaunti', 'My HOUZEY account': 'Akaunti yangu ya HOUZEY',
+};
 function Row({ icon, title, detail, onClick, danger = false }) {
   return <button type="button" className={'account-menu-row' + (danger ? ' account-menu-danger' : '')} onClick={onClick}>
     <Icon name={icon} size={21}/><span><strong>{title}</strong>{detail && <small>{detail}</small>}</span><Icon name="chevronRight" size={17}/>
@@ -19,7 +29,7 @@ function useMobile() {
   return mobile;
 }
 // Desktop nonmodal surface. Mobile uses the existing native dialog.
-function AnchoredMenu({ anchor, close, children }) {
+function AnchoredMenu({ anchor, close, children, label }) {
   const ref = useRef(null);
   const [position, setPosition] = useState(null);
   useEffect(() => {
@@ -34,10 +44,11 @@ function AnchoredMenu({ anchor, close, children }) {
     window.addEventListener('resize', update); window.addEventListener('scroll', update, true);
     return () => { cancelAnimationFrame(frame); document.removeEventListener('click', outside); document.removeEventListener('keydown', key); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); if (element?.contains(document.activeElement) && previous?.isConnected) previous.focus({ preventScroll: true }); };
   }, [anchor, close]);
-  return <section ref={ref} id="houzey-account-menu" className="account-popover" role="dialog" aria-label="My HOUZEY account" style={position ?? { visibility: 'hidden' }}>{children}</section>;
+  return <section ref={ref} id="houzey-account-menu" className="account-popover" role="dialog" aria-label={label} style={position ?? { visibility: 'hidden' }}>{children}</section>;
 }
-export default function AccountMenu({ account, context, section = 'menu', anchor, open, close, closeMenu, install, signOut, sessionEnded, openPushSettings, help, setDirty, setLocked }) {
+export default function AccountMenu({ account, context, section = 'menu', anchor, open, close, closeMenu, install, signOut, sessionEnded, openPushSettings, help, setDirty, setLocked, locale = 'en', onLocaleChange = () => {} }) {
   const mobile = useMobile();
+  const t = value => locale === 'sw' ? swahili[value] ?? value : value;
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const idField = useRef(null);
@@ -51,27 +62,39 @@ export default function AccountMenu({ account, context, section = 'menu', anchor
   }
   const menu = <div className="account-menu stack-tight">
     <div className="account-menu-identity"><span className="account-avatar"><Icon name="user" size={26}/></span><div><strong>{account.name || 'My account'}</strong><small>{maskPhone(account.phone)}</small>{context && <small>{context}</small>}</div></div>
-    <Row icon="user" title="Personal information" detail="Account and contact details" onClick={() => open('personal')}/>
+    <Row icon="user" title={t('Personal information')} detail={t('Account and contact details')} onClick={() => open('personal')}/>
+    <Row icon="settings" title={t('Language')} detail={t(locale === 'sw' ? 'Kiswahili' : 'English')} onClick={() => open('language')}/>
     {account.mode === 'phone' && <>
-      <Row icon="bell" title="Notifications" detail="Manage push on this device" onClick={openPushSettings}/>
-      <Row icon="settings" title="Change password" detail="Update your sign-in credentials" onClick={() => open('password')}/>
-      <Row icon="checklist" title="Active sessions" detail="Review and sign out devices" onClick={() => open('sessions')}/>
+      <Row icon="bell" title={t('Notifications')} detail={t('Manage push on this device')} onClick={openPushSettings}/>
+      <Row icon="settings" title={t('Change password')} detail={t('Update your sign-in credentials')} onClick={() => open('password')}/>
+      <Row icon="checklist" title={t('Active sessions')} detail={t('Review and sign out devices')} onClick={() => open('sessions')}/>
     </>}
     {install && <Row icon="download" title="Install HOUZEY" detail="Add to your home screen" onClick={async () => { try { await install(); closeMenu(); } catch { setNotice('Installation was unavailable. Use your browser menu.'); } }}/>}
-    <Row icon="help" title="Help & support" onClick={help}/>
-    {account.mode === 'phone' && <Row icon="left" title="Sign out" danger onClick={() => open('signout')}/>}
+    <Row icon="help" title={t('Help & support')} onClick={help}/>
+    {account.mode === 'phone' && <Row icon="left" title={t('Sign out')} danger onClick={() => open('signout')}/>}
     {notice && <p role="status">{notice}</p>}
   </div>;
-  if (section === 'menu') return mobile ? <Modal title="My HOUZEY account" size="account-sheet" onClose={close}>{menu}</Modal> : <AnchoredMenu anchor={anchor} close={closeMenu}>{menu}</AnchoredMenu>;
-  return <Modal title={titles[section] || 'My account'} size="account-settings" onClose={close}>
+  if (section === 'menu') return mobile ? <Modal title={t('My HOUZEY account')} size="account-sheet" onClose={close}>{menu}</Modal>
+    : <AnchoredMenu anchor={anchor} close={closeMenu} label={t('My HOUZEY account')}>{menu}</AnchoredMenu>;
+  return <Modal title={t(titles[section] || 'My account')} size="account-settings" onClose={close}>
     <div className="stack" onInputCapture={event => { if (event.target.type === 'password') setDirty(true); }}>
-      <Button tone="ghost" icon="left" disabled={busy} onClick={() => open('menu')}>Back to account</Button>
+      <Button tone="ghost" icon="left" disabled={busy} onClick={() => open('menu')}>{t('Back to account')}</Button>
       {section === 'personal' && <>
         <p><strong>{account.name || 'My account'}</strong></p>
         {account.phone && <p>{account.phone}</p>}
         <label className="pilot-field"><span>Account ID</span><input ref={idField} readOnly value={account.id} onFocus={event => event.currentTarget.select()}/></label>
         <Button icon="copy" onClick={async () => { try { await navigator.clipboard.writeText(account.id); setNotice('Account ID copied.'); } catch { idField.current?.focus(); idField.current?.select(); setNotice('Copy the selected account ID.'); } }}>Copy account ID</Button>
         <p className="muted">This ID is not your rent payment reference.</p>
+      </>}
+      {section === 'language' && <>
+        <fieldset className="account-language-options">
+          <legend>{t('Choose interface language')}</legend>
+          {['en', 'sw'].map(value => <label key={value}>
+            <input type="radio" name="interface-language" value={value} checked={locale === value} onChange={() => onLocaleChange(value)} />
+            <span>{t(value === 'en' ? 'English' : 'Kiswahili')}</span>
+          </label>)}
+        </fieldset>
+        <p className="muted">{t('This changes HOUZEY labels only. Notices remain in the language they were written in.')}</p>
       </>}
       {section === 'password' && <CommandForm label="Save new password" busy={busy} run={input => perform(async () => { await sendJSON('/auth/change-password', input); setDirty(false); sessionEnded('Password updated. Sign in again.'); })}>
         <PasswordField name="currentPassword" label="Current password"/>

@@ -34,7 +34,8 @@ function activeDestination(view) {
   return view;
 }
 
-export function WorkspaceNavigation({ view, workspace, canCreate, navigate, busy, tenantMobileNav, moreOpen, openMore, closeMore }) {
+export function WorkspaceNavigation({ view, workspace, canCreate, navigate, busy, tenantMobileNav, tenantOnly,
+  moreOpen, openMore, closeMore }) {
   useEffect(() => {
     if (!moreOpen) return;
     const phone = window.matchMedia('(max-width: 820px)');
@@ -43,7 +44,7 @@ export function WorkspaceNavigation({ view, workspace, canCreate, navigate, busy
     return () => phone.removeEventListener('change', closeOnDesktop);
   }, [moreOpen, closeMore]);
 
-  if (!workspace) return <div className="workspace-nav" />;
+  if (!workspace || tenantOnly) return null;
   const groups = navigationGroups(workspace, canCreate);
   const byView = new Map(groups.flatMap(([, links]) => links.map(link => [link[0], link])));
   const shortcutViews = workspace.staff ? ['today', 'properties', 'payments', 'queue'] : ['portal', 'checklists', 'readings', 'accounts'];
