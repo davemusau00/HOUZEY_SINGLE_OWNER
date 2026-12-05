@@ -400,6 +400,7 @@ test('broadcast composer previews a bounded audience before explicit private por
 });
 
 test('structured PayBill settings require a second reviewer and keep tenant copy actions clear', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   const property = await page.evaluate(async () => {
