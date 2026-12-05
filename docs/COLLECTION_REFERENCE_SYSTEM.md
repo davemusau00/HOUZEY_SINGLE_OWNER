@@ -1,6 +1,6 @@
 # P0-FIN-REF: Structured PayBill references and building routing
 
-**Priority:** P0. **Status:** the structured-reference code is included in the active production release `0.9.5-227684c`; actual account configuration and tenant reference migration remain pending. Local scenarios verify the coded scope on `refactor/v0.9.5-experience`. The fictional Jacaranda Court seed uses pending collection aliases and no live PayBill destination.
+**Priority:** P0. **Status:** the structured-reference code is included in the active production release `0.9.5-a19789a`; actual account configuration and tenant reference migration remain pending. Local scenarios verify the coded scope on `refactor/v0.9.5-experience`. The fictional Jacaranda Court seed uses pending collection aliases and no live PayBill destination.
 
 ## Confirmed format and privacy boundary
 
@@ -10,7 +10,7 @@ House numbers are strings. Leading zeroes and approved internal punctuation are 
 
 ## Baseline and affected workflows
 
-The implementation started from clean feature-branch commit `075b1d48be913301466eea81e8213e87beb22221`. Slice 04 was verified at baseline with 64 automated tests, production build and compiled smoke, and 9 Edge browser tests. The structured-reference code is now present in the active production release; the tenant inbox and mobile-navigation refactor that followed it remains local and is not deployed.
+The implementation started from clean feature-branch commit `075b1d48be913301466eea81e8213e87beb22221`. Slice 04 was verified at baseline with 64 automated tests, production build and compiled smoke, and 9 Edge browser tests. The structured-reference code and subsequent tenant inbox/mobile-navigation refactor are present in active release `0.9.5-a19789a`.
 
 | Workflow | Existing path | Baseline state | P0 change |
 |---|---|---|---|
@@ -75,12 +75,12 @@ Implemented the shared collection-reference validator and server generator; expl
 | `npm run test:e2e` | 10 Microsoft Edge scenarios passed using the in-memory SQLite rehearsal, including structured channel review, migration review and mobile tenant instructions. |
 | Browser evidence | [Structured channel settings](refactor-v0.9.5/evidence/structured-reference-settings.png) and [mobile tenant instructions](refactor-v0.9.5/evidence/tenant-payment-copy-mobile.png). |
 | Schema | No SQL migration; existing versioned/audited operations and register data store settings and history. |
-| Deployment | Structured-reference code is present in active release `0.9.5-227684c`; no real production PayBill destination or tenant mapping was configured by this work. The owner-authorized fictional seed and snapshots are documented in [production deployment state](PRODUCTION_DEPLOYMENT.md). The subsequent tenant-interface refactor remains local. |
+| Deployment | Structured-reference code and the tenant inbox/mobile-navigation changes are present in active release `0.9.5-a19789a`; no real production PayBill destination or tenant mapping was configured by this work. The owner-authorized fictional seed and snapshots are documented in [production deployment state](PRODUCTION_DEPLOYMENT.md). Jacaranda Court still has no tenant grants. |
 
 The acceptance tracker records each local REF result. REF-26 remains Partial because there is no dedicated browser assertion for every new Connect-rendered variable. Live KCB onboarding, matching against actual bank statements, owner review of real account instructions, device/browser compatibility and owner acceptance remain release gates.
 
 ## Acceptance and release boundary
 
-The 26 REF scenarios are tracked in `docs/ACCEPTANCE_TESTS.md` and `docs/refactor-v0.9.5/reference-pack/acceptance_tracker.csv`. The local coded scope is verified as described above; production release is not accepted. Tests do not send SMS, push or tenant messages.
+The 26 REF scenarios are tracked in `docs/ACCEPTANCE_TESTS.md` and `docs/refactor-v0.9.5/reference-pack/acceptance_tracker.csv`. The code is deployed, but live acceptance against a real bank destination and authenticated tenant accounts remains open. Tests do not send SMS, push or tenant messages.
 
 Before enabling tenant-facing use, the owner must replace or independently validate the fictional walkthrough records, configure actual bank-confirmed destinations through the independent review flow and create only verified tenant access grants. The fictional payment records do not represent actual receiving transactions.

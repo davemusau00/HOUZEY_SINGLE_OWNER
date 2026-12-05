@@ -58,7 +58,7 @@ The v0.9.5 Slice 01 implementation, acceptance evidence, screenshots and remaini
 
 The [owner-operator build notes](docs/OWNER_OPERATOR_BUILD.md) track the v1 implementation and verification against the current source.
 
-The P0 structured collection-reference candidate adds server-generated `{account_prefix}#{building_code}{house_number}` references, effective-dated review, migration preview and mobile tenant copy instructions. Its local status and evidence are in [the P0 implementation record](docs/COLLECTION_REFERENCE_SYSTEM.md) and [REF-01 to REF-26](docs/ACCEPTANCE_TESTS.md#p0-structured-collection-reference-acceptance-ref-01-to-ref-26). It is not part of the live Slice 04 deployment.
+The P0 structured collection-reference implementation adds server-generated `{account_prefix}#{building_code}{house_number}` references, effective-dated review, migration preview and mobile tenant copy instructions. It is included in active production release `0.9.5-a19789a`. Its scenario evidence is in [the P0 implementation record](docs/COLLECTION_REFERENCE_SYSTEM.md) and [REF-01 to REF-26](docs/ACCEPTANCE_TESTS.md#p0-structured-collection-reference-acceptance-ref-01-to-ref-26); a real PayBill destination and tenant mapping remain unconfigured.
 
 ## Engineering and deployment
 

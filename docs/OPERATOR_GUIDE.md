@@ -8,7 +8,7 @@ On a phone, use **Today**, **Properties**, **Payments**, and **Queue** in the bo
 
 Select your account button in the top bar to open **My HOUZEY account**. On desktop it opens a menu without moving the page; on a phone it opens a bottom sheet. **Personal information**, **Notifications**, **Change password**, **Active sessions**, **Help & support** and **Sign out** open from that menu as separate actions. Password edits ask you before discarding unsaved values. The account menu is for your sign-in and device settings; property configuration remains under **Property settings**. Tenants use the same sign-in address and see their scoped **Tenant portal** after their property access is activated.
 
-Tenants use the same sign-in address. Once you activate their tenancy access, they land in **Tenant portal**. **Rent** shows their balance and payment instructions and links to **Report a payment** and **Request a repair**. **History** shows receipts and notices. **Statements** and **Help** are also available from the tenant's phone menu.
+Tenants use the same sign-in address. Once you activate their tenancy access, they land in **Tenant portal**. **Rent** shows their balance and payment instructions and links to **Report a payment** and **Request a repair**. **Notices** opens the scoped inbox with search and read filters; **History**, **Statements**, and **Help** remain available from the tenant's phone navigation.
 
 ## Production onboarding
 
@@ -29,7 +29,7 @@ Do not add real tenant grants or configure live collection instructions on this 
 
 ### Structured PayBill references — code deployed, live setup still pending
 
-The structured reference controls are included in production release `0.9.5-227684c`. No actual bank-confirmed PayBill destination, account prefix, block code or tenant mapping is configured for Jacaranda Court. Use the review flow only after the receiving account, legal holder and format have been confirmed with the bank; do not use the fictional collection aliases in tenant instructions.
+The structured reference controls and tenant inbox/mobile navigation are included in production release `0.9.5-a19789a`. No actual bank-confirmed PayBill destination, account prefix, block code or tenant mapping is configured for Jacaranda Court. Use the review flow only after the receiving account, legal holder and format have been confirmed with the bank; do not use the fictional collection aliases in tenant instructions.
 
 The candidate uses `{account_prefix}#{building_code}{house_number}`. House numbers are registered as text, so keep leading zeroes. Building codes must be explicitly assigned to existing blocks; they are never inferred from the building name.
 
