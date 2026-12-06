@@ -4,11 +4,11 @@
 
 ## Slice 05 status - release hardening (6 December 2026)
 
-The active production release is `0.9.5-a267cf0`; see the [release handoff](../RELEASE_CANDIDATE.md) and [deployment evidence](../PRODUCTION_DEPLOYMENT.md). Slice 05 is not complete. The acceptance tracker has 67 Pass, 34 Partial and 14 Not run rows. The same-property tenant-context finance-preservation scenario is Partial: it compares scoped finance projections and property revision across a context switch but does not directly read the immutable audit store or cover every interface refactor.
+The active production release is `0.9.5-a267cf0`; see the [release handoff](../RELEASE_CANDIDATE.md) and [deployment evidence](../PRODUCTION_DEPLOYMENT.md). Slice 05 is not complete. The acceptance tracker has 68 Pass, 33 Partial and 14 Not run rows. The same-property tenant-context finance-preservation scenario is Partial: it compares scoped finance projections and property revision across a context switch but does not directly read the immutable audit store or cover every interface refactor.
 
 ### Hosted browser and release verification - 6 December 2026
 
-Commit `9124aedd4054831260213d09a924982162888d18` passed [GitHub Actions run 47659120419](https://github.com/davemusau00/HOUZEY_SINGLE_OWNER/actions/runs/47659120419): `npm ci`, `npm run verify` (74 tests, production and Worker builds, compiled smoke), all 12 Playwright scenarios in Chromium, Edge, Firefox and WebKit, and `npm audit --audit-level=low` (zero vulnerabilities). The configuration now assigns the Edge channel only to the Edge project. This is branch verification; the active live artifact remains `0.9.5-a267cf0`.
+Commit `f7b023935b783b5de70fdb812b71767ec2a2b1ca` passed [GitHub Actions run 47662711520](https://github.com/davemusau00/HOUZEY_SINGLE_OWNER/actions/runs/47662711520): `npm ci`, `npm run verify` (74 tests, production and Worker builds, compiled smoke), all 13 Playwright scenarios in Chromium, Edge, Firefox and WebKit, and `npm audit --audit-level=low` (zero vulnerabilities). The browser suite now verifies recipient-specific PayBill variables in a preview and keeps campaign confirmation unsent. This is branch verification; the active live artifact remains `0.9.5-a267cf0`.
 
 The checked-in release guides and acceptance matrix were reconciled after that run. Real mobile devices, real Safari and assistive-technology checks, authenticated customer walkthroughs, live bank/SMS connections, hardware printing and two real monthly closes remain open external acceptance.
 
@@ -42,7 +42,7 @@ Slice 01 remains the historical integration record below. Slices 02–04 are inc
 
 ## P0-FIN-REF follow-up
 
-The structured PayBill reference work has been implemented and verified locally on the same feature branch after Slice 04; it and the tenant interface are included in production release `0.9.5-a267cf0`. Production still has no actual bank-confirmed destination or tenant mapping for Jacaranda Court. The local evidence is recorded in [the P0 implementation record](../COLLECTION_REFERENCE_SYSTEM.md), the [REF acceptance criteria](../ACCEPTANCE_TESTS.md#p0-structured-collection-reference-acceptance-ref-01-to-ref-26), and the [acceptance tracker](reference-pack/acceptance_tracker.csv). REF-26 has a remaining dedicated rendered-variable browser scenario; live account confirmation, tenant acceptance, and real KCB statement matching remain owner/release gates.
+The structured PayBill reference work has been implemented and verified locally on the same feature branch after Slice 04; it and the tenant interface are included in production release `0.9.5-a267cf0`. Production still has no actual bank-confirmed destination or tenant mapping for Jacaranda Court. The local evidence is recorded in [the P0 implementation record](../COLLECTION_REFERENCE_SYSTEM.md), the [REF acceptance criteria](../ACCEPTANCE_TESTS.md#p0-structured-collection-reference-acceptance-ref-01-to-ref-26), and the [acceptance tracker](reference-pack/acceptance_tracker.csv). REF-26 now has a passing rendered-variable browser preview; live account confirmation, tenant acceptance, and real KCB statement matching remain owner/release gates.
 
 **Status:** this historical Slice 01 implementation was locally verified at source commit `4e508d754c28810f0f731b28726ef1cd23e8e7ca` on `refactor/v0.9.5-experience`. The structured-reference code and tenant-interface refactor are included in production release `0.9.5-a267cf0`; remaining scenarios and actual tenant/provider acceptance gates are listed above.
 

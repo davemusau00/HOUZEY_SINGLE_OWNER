@@ -77,7 +77,7 @@ Implemented the shared collection-reference validator and server generator; expl
 | Schema | No SQL migration; existing versioned/audited operations and register data store settings and history. |
 | Deployment | Structured-reference code and the tenant inbox/mobile-navigation changes are present in active release `0.9.5-a19789a`; no real production PayBill destination or tenant mapping was configured by this work. The owner-authorized fictional seed and snapshots are documented in [production deployment state](PRODUCTION_DEPLOYMENT.md). Jacaranda Court still has no tenant grants. |
 
-The acceptance tracker records each local REF result. REF-26 remains Partial because there is no dedicated browser assertion for every new Connect-rendered variable. Live KCB onboarding, matching against actual bank statements, owner review of real account instructions, device/browser compatibility and owner acceptance remain release gates.
+The acceptance tracker records each REF result. REF-26 now passes: the isolated browser preview renders approved property, building, house number, PayBill and collection-reference values for the selected tenancy, while server tests verify access and eligibility are rechecked before confirmation. The browser test does not send the campaign. Live KCB onboarding, matching against actual bank statements, owner review of real account instructions, device/browser compatibility and owner acceptance remain release gates.
 
 ## Acceptance and release boundary
 
