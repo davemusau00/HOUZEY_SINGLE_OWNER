@@ -65,6 +65,8 @@ export default async function globalSetup() {
     process.env.HOUZEY_E2E_MANAGER_PASSWORD = credentials.get('0700000002');
     process.env.HOUZEY_E2E_FINANCE_PHONE = '0700000003';
     process.env.HOUZEY_E2E_FINANCE_PASSWORD = credentials.get('0700000003');
+    process.env.HOUZEY_E2E_REVIEWER_PHONE = '0700000004';
+    process.env.HOUZEY_E2E_REVIEWER_PASSWORD = credentials.get('0700000004');
     process.env.HOUZEY_E2E_TENANT_PHONE = '0700000006';
     process.env.HOUZEY_E2E_TENANT_PASSWORD = credentials.get('0700000006');
     process.env.HOUZEY_E2E_CARETAKER_PHONE = '0700000009';

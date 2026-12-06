@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 async function signIn(page, identity = 'owner') {
-  const prefix = { owner: 'OWNER', manager: 'MANAGER', finance: 'FINANCE', tenant: 'TENANT', caretaker: 'CARETAKER' }[identity];
+  const prefix = { owner: 'OWNER', manager: 'MANAGER', finance: 'FINANCE', reviewer: 'REVIEWER', tenant: 'TENANT', caretaker: 'CARETAKER' }[identity];
   const phone = process.env['HOUZEY_E2E_' + prefix + '_PHONE'];
   const password = process.env['HOUZEY_E2E_' + prefix + '_PASSWORD'];
   if (!phone || !password) throw new Error('The isolated rehearsal credentials are missing.');
@@ -9,7 +9,8 @@ async function signIn(page, identity = 'owner') {
   await page.getByLabel('Mobile phone number').fill(phone);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: identity === 'tenant' ? 'Your home' : 'Today' })).toBeVisible();
+  const heading = identity === 'tenant' ? 'Your home' : identity === 'reviewer' ? null : 'Today';
+  if (heading) await expect(page.getByRole('heading', { name: heading })).toBeVisible();
 }
 
 test('account overlay stays in place and closes on outside click, Escape, Back and Forward', async ({ page }) => {
@@ -473,8 +474,19 @@ test('structured PayBill settings require a second reviewer and keep tenant copy
     const model = await fetch('/api/v1/properties/' + property.id + '/operations').then(response => response.json());
     const tenancy = model.tenancies.find(row => !row.movedOut);
     const unit = model.units.find(row => row.id === tenancy?.unit);
-    return { id: property.id, accountId: model.collection.accounts[0].id, unitId: unit.id, unitCode: unit.code, block: unit.block };
+    const tenantLease = model.tenancies.find(row => row.unit === unit.id && !row.movedOut &&
+      model.grants.some(grant => grant.role === 'tenant' && grant.active && grant.scope === row.id));
+    const campaignLease = model.tenancies.find(row => !row.movedOut &&
+      model.grants.some(grant => grant.role === 'tenant' && grant.active && grant.scope === row.id) &&
+      !model.enquiries.some(enquiry => enquiry.tenancy === row.id && enquiry.status === 'new'));
+    const campaignUnit = model.units.find(row => row.id === campaignLease?.unit);
+    return { id: property.id, accountId: model.collection.accounts[0].id, unitId: unit.id, unitCode: unit.code, block: unit.block,
+      tenancyId: tenantLease?.id, campaignTenancyId: campaignLease?.id, campaignUnitCode: campaignUnit?.code,
+      campaignHouseNumber: campaignUnit?.houseNumber };
   });
+  expect(property.tenancyId).toBeTruthy();
+  expect(property.campaignTenancyId).toBeTruthy();
+  expect(property.campaignHouseNumber).toBeTruthy();
   await page.goto('/?view=units&scope=' + encodeURIComponent(property.id));
   const unitRow = page.getByRole('row').filter({ hasText: property.unitCode });
   await unitRow.getByText('Edit unit', { exact: true }).click();
@@ -588,4 +600,70 @@ test('structured PayBill settings require a second reviewer and keep tenant copy
     await expect(tenantPage.getByRole('button', { name: 'Nakili nambari ya akaunti' })).toBeVisible();
     await expect(tenantPage.getByText(/Fungua M-PESA/)).toBeVisible();
   } finally { await tenantContext.close(); }
+
+  const stagedBookId = await page.evaluate(async propertyId => {
+    const books = await fetch('/api/v1/books').then(response => response.json());
+    const book = books.filter(row => row.propertyId === propertyId).sort((a, b) => b.period.localeCompare(a.period))[0];
+    if (!book || book.stage !== 'setup') throw new Error('The isolated property needs its open monthly book before the campaign preview.');
+    const generated = await fetch('/api/v1/properties/' + propertyId + '/operations/rent-roll?period=' + encodeURIComponent(book.period));
+    if (!generated.ok) throw new Error('Could not generate the isolated monthly rent roll.');
+    const response = await fetch('/api/v1/books/' + book.id + '/commands/rent-roll', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+      body: JSON.stringify({ version: book.version, input: await generated.json() }),
+    });
+    if (!response.ok) throw new Error('Could not stage the isolated monthly rent roll: ' + (await response.json()).error);
+    return book.id;
+  }, property.id);
+  const bookReviewerContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const bookReviewerPage = await bookReviewerContext.newPage();
+    await signIn(bookReviewerPage, 'reviewer');
+    await expect.poll(() => bookReviewerPage.evaluate(async bookId => {
+      const response = await fetch('/api/v1/books');
+      if (!response.ok) return '';
+      const books = await response.json();
+      return books.find(row => row.id === bookId)?.stage ?? '';
+    }, stagedBookId)).toBe('rent_review');
+    const issued = await bookReviewerPage.evaluate(async bookId => {
+      const books = await fetch('/api/v1/books').then(response => response.json());
+      const book = books.find(row => row.id === bookId);
+      const response = await fetch('/api/v1/books/' + bookId + '/commands/issue-bills', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+        body: JSON.stringify({ version: book.version, input: { confirm: true } }),
+      });
+      if (!response.ok) throw new Error('Could not independently issue the isolated monthly bills: ' + (await response.json()).error);
+      return response.json();
+    }, stagedBookId);
+    expect(issued.stage).toBe('issued');
+  } finally { await bookReviewerContext.close(); }
+
+  const campaignContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const campaignPage = await campaignContext.newPage();
+    await signIn(campaignPage, 'manager');
+    await campaignPage.goto('/?view=messages&scope=' + encodeURIComponent(property.id));
+    await campaignPage.getByRole('button', { name: 'Broadcasts', exact: true }).click();
+    await expect(campaignPage.getByRole('heading', { name: 'Tenant broadcasts' })).toBeVisible();
+    await campaignPage.getByText('New broadcast', { exact: true }).click();
+    const campaignForm = campaignPage.locator('details.ops-reveal').filter({ hasText: 'New broadcast' });
+    await campaignForm.getByLabel('Message template').selectOption('custom');
+    await campaignForm.getByLabel('Language').selectOption('en');
+    await campaignForm.getByLabel('Select recipients').selectOption('selected');
+    await campaignForm.getByLabel('Selected tenancies (use Ctrl or Shift to select more than one)').selectOption(property.campaignTenancyId);
+    await campaignForm.getByLabel(/Subject; supported fields/).fill('{{property_name}} | {{building_code}} | {{house_number}}');
+    await campaignForm.getByLabel(/Message; the same supported fields/)
+      .fill('{{property_name}} | {{building_code}} | {{house_number}} | {{paybill}} | {{collection_reference}}');
+    await campaignForm.getByRole('button', { name: 'Save broadcast draft' }).click();
+    await expect(campaignPage.getByRole('heading', { name: 'Custom broadcast' })).toBeVisible();
+    await campaignPage.getByRole('button', { name: 'Preview audience' }).click();
+    const preview = campaignPage.locator('section.card').filter({ hasText: 'Status: preview' });
+    await expect(preview).toContainText('1 eligible');
+    const recipient = preview.getByRole('row').filter({ hasText: property.campaignUnitCode });
+    await recipient.getByText('View rendered message', { exact: true }).click();
+    const renderedReference = 'TEST123#NORTH' + property.campaignHouseNumber;
+    await expect(recipient).toContainText('Acacia Court | NORTH | ' + property.campaignHouseNumber);
+    await expect(recipient).toContainText('Acacia Court | NORTH | ' + property.campaignHouseNumber + ' | 9990001 | ' + renderedReference);
+    await expect(recipient).not.toContainText(/{{|}}/);
+    await expect(preview).toContainText('Status: preview');
+  } finally { await campaignContext.close(); }
 });
