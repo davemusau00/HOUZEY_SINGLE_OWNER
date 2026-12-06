@@ -22,8 +22,6 @@ export default defineConfig({
   globalTeardown: './tests/e2e/global-teardown.mjs',
   use: {
     baseURL: 'http://127.0.0.1:18890',
-    ...devices['Desktop Chrome'],
-    channel: 'msedge',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
