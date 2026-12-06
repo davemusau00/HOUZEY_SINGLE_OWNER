@@ -543,6 +543,11 @@ test('structured PayBill settings require a second reviewer and keep tenant copy
   await migration.getByRole('button', { name: 'Preview references' }).click();
   await expect(migration.getByRole('region', { name: 'Bulk reference migration preview' })).toContainText('TEST123#NORTHB04');
   await migration.getByRole('button', { name: 'Submit selected references for review' }).click();
+  const migrationStatus = () => page.evaluate(async propertyId => {
+    const model = await fetch('/api/v1/properties/' + propertyId + '/operations').then(response => response.json());
+    return model.collection?.proposals?.filter(row => row.kind === 'migration').map(({ id, status }) => ({ id, status })) ?? [];
+  }, property.id);
+  await expect.poll(migrationStatus, { timeout: 10_000 }).toContainEqual(expect.objectContaining({ status: 'review' }));
   const migrationId = await page.evaluate(async propertyId => {
     const model = await fetch('/api/v1/properties/' + propertyId + '/operations').then(response => response.json());
     return model.collection.proposals.find(row => row.kind === 'migration' && row.status === 'review')?.id;
