@@ -2,6 +2,10 @@
 
 The matrix remains the requirements inventory. Cases are unexecuted unless the release evidence below says otherwise. Link automated test paths, source base, environment, run date and evidence to each ID. Use anonymized seed fixtures; run bank, printer and SMS tests with authorized live accounts/devices separately. P0 = release blocker; P1 = required before full operational sign-off, can be staged with explicit client acceptance and no misleading UI.
 
+## Current production release evidence - 0.9.5-a267cf0
+
+Production is active on source commit `a267cf0a8573f9d99693602a63616a249df103ec`; the verified artifact, snapshot, HTTPS checks, unchanged Nginx routing and rollback release are recorded in [production deployment](PRODUCTION_DEPLOYMENT.md) and the [release handoff](RELEASE_CANDIDATE.md). This release adds searchable switching among authorized tenant contexts and has no schema migration. Its source passed 74 unit/integration tests, 11 Edge scenarios, compiled smoke and a dependency audit with zero vulnerabilities. The later Slice 05 branch commit `9124aedd` passed 74 tests, 12 scenarios in Chromium, Edge, Firefox and WebKit, compiled smoke and dependency audit; see [hosted release verification](RELEASE_VALIDATION.md). This evidence is separate from the active live artifact. The acceptance tracker currently records 67 Pass, 34 Partial and 14 Not run.
+
 ## Release evidence — 0.9.4
 
 - Local automated validation on 3 December 2026 passed `npm run verify`: 49 tests, the production build and compiled smoke check. `npm audit --audit-level=low` reported zero vulnerabilities. Source base: `ff65f99f2b19b22434db31434e8bf260b090a9fc`; runtime archive SHA-256: `8432a5a273aea6f3f54722c136595bf634b28ab7edbaf312f0cbde0415e91bf7`.

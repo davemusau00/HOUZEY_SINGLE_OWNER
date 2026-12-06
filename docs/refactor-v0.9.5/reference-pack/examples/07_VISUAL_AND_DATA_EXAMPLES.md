@@ -4,19 +4,19 @@ All values and tenant identities in this chapter are fictional. These are layout
 
 ## Mobile account and support concepts
 
-![Mobile layout studies: tenant rent, account sheet and support actions](examples/mobile-concepts.svg)
+![Mobile layout studies: tenant rent, account sheet and support actions](mobile-concepts.svg)
 
 The account overlay is a genuine sheet or popover in implementation, not a card that inserts itself into document flow. The tenant home retains bottom navigation. Support opens dedicated workflow screens. Use the real HOUZEY icon, fonts and existing assets in production.
 
 ## Collection and property intelligence
 
-![Dashboard study: monthly collections, due pipeline and unit status heatmap](examples/insights-concept.svg)
+![Dashboard study: monthly collections, due pipeline and unit status heatmap](insights-concept.svg)
 
 In this example, issued rent KSh 480,000 and net verified rent KSh 372,000 give 77.5% collection and KSh 108,000 remaining on the same basis. Due pipeline totals 18,000 + 35,000 + 15,000 + 40,000 = 108,000. For real reports, distinct disputed/held amounts and credits must follow the authoritative definitions. Unit matrix is schematic, not a floor plan. Select a cell to inspect scoped records; selecting a bar filters the record list, never sends a message.
 
 ## Messaging design
 
-![Bulk composer and campaign results study](examples/connect-concept.svg)
+![Bulk composer and campaign results study](connect-concept.svg)
 
 A campaign with 42 eligible recipients, 38 portal delivered and four failed may have 29 read and nine unread among the delivered. Those categories sum to 42. Push acceptance and portal read are separate. Preview recipients before committing; revalidate eligibility at dispatch.
 

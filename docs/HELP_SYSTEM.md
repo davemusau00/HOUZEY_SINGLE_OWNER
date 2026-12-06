@@ -2,7 +2,7 @@
 
 Version 0.6 · Implementation and maintenance guide
 
-The working property-book desk now includes a searchable manual, first-run orientation, role tours, reconciliation help links, agency procedures and membership-scoped record search. The [operator guide](OPERATOR_GUIDE.md) covers daily use and the Acacia practice workflow. This document covers implementation, state, verification and handover.
+The working desk includes a searchable manual, first-run orientation, role tours, reconciliation help links, agency procedures and membership-scoped record search. Tenant help explains payment and repair follow-up, notice language and searchable switching among authorized property and tenancy contexts. The [operator guide](OPERATOR_GUIDE.md) covers daily use and the isolated Acacia rehearsal. This document covers implementation, state, verification and handover.
 
 ## Design decisions and KKA references
 

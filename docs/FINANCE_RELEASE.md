@@ -1,6 +1,6 @@
-# HOUZEY ERP v0.8 finance and operations handoff
+# HOUZEY ERP v0.9.5 finance and operations handoff
 
-This guide covers the manual-first owner-operator release. Start with the [README](../README.md) to run the app and the [operator guide](OPERATOR_GUIDE.md) for screen-by-screen use. The original [product and engineering specification](PRODUCT_AND_ENGINEERING_SPEC.md) and [acceptance gates](ACCEPTANCE_TESTS.md) remain the product contract. [Release validation](RELEASE_VALIDATION.md) records the checks exercised for v0.8 and the remaining customer acceptance work.
+This guide covers the manual-first owner-operator release. Start with the [README](../README.md) to run the app and the [operator guide](OPERATOR_GUIDE.md) for screen-by-screen use. The [product and engineering specification](PRODUCT_AND_ENGINEERING_SPEC.md) and [acceptance gates](ACCEPTANCE_TESTS.md) remain the product contract. [Release validation](RELEASE_VALIDATION.md) records current v0.9.5 evidence and the remaining customer acceptance work.
 
 ## Architecture and entry points
 

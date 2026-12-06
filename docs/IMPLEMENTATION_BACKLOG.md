@@ -1,8 +1,8 @@
 # Implementation backlog and delivery tracker
 
-All work items are **unverified / planned** until mapped to the current repository and supported by test evidence. Do not infer completion from previous prototype screenshots. Dependencies are logical; parallelize bank onboarding, UI system, print hardware selection and baseline audit.
+This backlog separates shipped code from remaining acceptance. Use each row's evidence and status; a feature being present does not prove live customer or device acceptance. The current v0.9.5 release is recorded in the [release handoff](RELEASE_CANDIDATE.md). Slice 05 hardening continues against the [acceptance tracker](refactor-v0.9.5/reference-pack/acceptance_tracker.csv).
 
-The v0.9.5 Experience, Insights & Connect work is tracked separately in [the implementation status](refactor-v0.9.5/IMPLEMENTATION_STATUS.md) and its [acceptance tracker](refactor-v0.9.5/reference-pack/acceptance_tracker.csv). The structured collection-reference and tenant inbox/mobile-navigation code is included in production release `0.9.5-a267cf0`; no real destination is configured, and Jacaranda Court has no tenant grants. E02 shared controls remains a proposed slice after the active tenant-interface work is completed.
+The v0.9.5 Experience, Insights & Connect work is tracked separately in [the implementation status](refactor-v0.9.5/IMPLEMENTATION_STATUS.md) and its [acceptance tracker](refactor-v0.9.5/reference-pack/acceptance_tracker.csv). The structured collection-reference and tenant inbox/mobile-navigation code is included in production release `0.9.5-a267cf0`; no real destination is configured, and Jacaranda Court has no tenant grants. Shared interaction controls and tenant workflows are implemented; remaining gaps are listed in Slice 05 status and the tracker.
 
 | Epic | Priority | Deliverable | Dependencies | Acceptance IDs | Status |
 |---|---|---|---|---|---|

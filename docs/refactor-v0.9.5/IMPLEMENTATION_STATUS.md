@@ -2,6 +2,18 @@
 
 ## Current status - tenant interface and notice inbox
 
+## Slice 05 status - release hardening (6 December 2026)
+
+The active production release is `0.9.5-a267cf0`; see the [release handoff](../RELEASE_CANDIDATE.md) and [deployment evidence](../PRODUCTION_DEPLOYMENT.md). Slice 05 is not complete. The acceptance tracker has 67 Pass, 34 Partial and 14 Not run rows. The same-property tenant-context finance-preservation scenario is Partial: it compares scoped finance projections and property revision across a context switch but does not directly read the immutable audit store or cover every interface refactor.
+
+### Hosted browser and release verification - 6 December 2026
+
+Commit `9124aedd4054831260213d09a924982162888d18` passed [GitHub Actions run 47659120419](https://github.com/davemusau00/HOUZEY_SINGLE_OWNER/actions/runs/47659120419): `npm ci`, `npm run verify` (74 tests, production and Worker builds, compiled smoke), all 12 Playwright scenarios in Chromium, Edge, Firefox and WebKit, and `npm audit --audit-level=low` (zero vulnerabilities). The configuration now assigns the Edge channel only to the Edge project. This is branch verification; the active live artifact remains `0.9.5-a267cf0`.
+
+The checked-in release guides and acceptance matrix were reconciled after that run. Real mobile devices, real Safari and assistive-technology checks, authenticated customer walkthroughs, live bank/SMS connections, hardware printing and two real monthly closes remain open external acceptance.
+
+The pre-release snapshot was restored in isolation and matched production across 22 non-ephemeral application tables, including access-control records. Schema is 9 and no migration was added for this release. Real-device, assistive-technology, authenticated customer, live bank/SMS, printer and two-real-close acceptance remains external. Privileged MFA is explicitly deferred by the product owner for the current manual-first scope and is not represented as implemented.
+
 ### Searchable tenant context switching - deployed (6 December 2026)
 
 The tenant portal now offers a search field when an account has multiple authorised property or tenancy contexts. Search checks the existing grant-backed property, unit and role labels. The native context selector keeps the active membership selected while filtering, reports when no other match exists, and clears the search after a context switch. The selector is width-constrained to prevent mobile overflow. The rehearsal fixture now gives one sample tenant two separate tenancies in the same property so the browser suite verifies same-property switching and isolated notice lists.
@@ -10,7 +22,7 @@ Clean-install verification on the release-candidate worktree based on `9b87845`,
 
 No API, database schema, ledger, or provider behavior changed. Release `0.9.5-a267cf0` is active in production; no rehearsal seed was run against the live database. Live tenant/device and provider acceptance remain open.
 
-### P0 tenant-interface correction evidence (5 December 2026)
+### P0 tenant-interface correction evidence (5 December 2026; status before the 6 December browser addition)
 
 The correction is implemented on this branch at `bd6217c`, with exact Help-record route assertions in `b87ae07`; the full-suite timeout adjustment is in `a016760`. The tenant browser checks now verify the unread badge before reading and after full reload, global notification-to-notice routing, account-menu language selection and persistence, notice card fields, one page heading, and split/single reader layouts at the specified widths. Payment enquiry, repair and bill dispute submissions each reopen their matching scoped record. The reader heading has a visible green keyboard-focus outline. Captures at 390px and 1440px were refreshed from the passing Edge rehearsal.
 
@@ -26,7 +38,7 @@ The implementation and browser evidence below are historical Slice 01 evidence. 
 
 The browser scenarios cover tenant mobile notices and payment/repair/dispute flows, desktop split-reader behavior, unavailable notice targets, property context, responsive widths and reviewed PayBill settings. Captured current screens: [mobile tenant inbox](evidence/tenant-notices-mobile-inbox.png), [desktop split reader](evidence/tenant-notices-desktop-split-reader.png), and [mobile rent navigation](evidence/tenant-rent-mobile-navigation.png). Earlier Slice 01 captures and scope remain below. Screen-reader testing, real Android/iOS delivery, live SMS/KCB and tenant acceptance remain open.
 
-Slice 01 remains the historical integration record below. Slices 02 and 03 are included in production release `0.9.5-3c188ac`; see [Slice 02 evidence](SLICE_02_EVIDENCE.md) and [Slice 03 insights evidence](INSIGHTS.md). Slice 04 Connect and collections is deployed as `0.9.5-0763ea1`; see [CONNECT.md](CONNECT.md) and the [deployment log](../PRODUCTION_DEPLOYMENT.md). Remaining acceptance and owner sign-off gates are recorded separately.
+Slice 01 remains the historical integration record below. Slices 02–04 are included in the active production release `0.9.5-a267cf0`; see [Slice 02 evidence](SLICE_02_EVIDENCE.md), [Slice 03 insights evidence](INSIGHTS.md), [CONNECT.md](CONNECT.md) and the [deployment log](../PRODUCTION_DEPLOYMENT.md). Slice 05 release hardening remains in progress, with exact evidence and external acceptance limits in [release validation](../RELEASE_VALIDATION.md) and the tracker.
 
 ## P0-FIN-REF follow-up
 
@@ -93,8 +105,8 @@ Not covered: physical Android/iOS devices, Safari, screen-reader/200% zoom/reduc
 
 ## Roadmap
 
-Slice 01 completes the local account-shell and first due-date-insight integration. The supplied reference pack remains the roadmap for E02–E11: shared controls, tenant experience, tenant countdowns, broader visual analytics, multi-tenant communications, notification centre, safeguarded reminder policies, owner/caretaker experiences and production/device acceptance. E02 shared controls is the next reviewable development slice. No later epic is claimed complete here.
+Slices 02–04 are integrated and the `0.9.5-a267cf0` tenant-context update is live. Slice 05 is the current reviewable work: release verification, security and privacy checks, performance evidence, cross-browser/accessibility coverage, documentation reconciliation and remaining device/provider gates. Physical-device and live-customer checks stay open until they are performed by the owner or nominated users.
 
 ## Rollback and release boundary
 
-For local review, switch the original checkout back to `main` or stop using this worktree. To remove the tenant-interface candidate from a clone, switch to `main` and delete the dedicated development branch after review. No migration, ledger correction or persistent-data rollback is needed for the interface refactor. The structured-reference code is already in production; any release of the remaining branch changes requires its own release review.
+For a production rollback of the active code, atomically point `/opt/houzey/current` to `/opt/houzey/releases/0.9.5-a19789a` and restart only `houzey.service`; do not restore the database. No migration or ledger correction is required for `0.9.5-a267cf0`. For local review, keep the original checkout on `main` and use the dedicated worktree. Changes made after the live source commit require their own verification, package and release decision.

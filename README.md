@@ -2,7 +2,7 @@
 
 HOUZEY is a property operations and finance workspace for Kenyan residential agencies and owner-operators. Staff run tenancies, repairs, communications and monthly books. Tenants, owners, delegated owners and caretakers sign in to property-scoped portals. The same API serves local SQLite and the hosted D1 database.
 
-[Production deployment](docs/PRODUCTION_DEPLOYMENT.md) · [Phone accounts and recovery](docs/ACCOUNT_ACCESS.md) · [Usability review](docs/USABILITY_REVIEW.md) · [Finance and operations handoff](docs/FINANCE_RELEASE.md) · [Operator guide](docs/OPERATOR_GUIDE.md)
+[Production deployment](docs/PRODUCTION_DEPLOYMENT.md) · [Current release handoff](docs/RELEASE_CANDIDATE.md) · [Interface and navigation](docs/UI_UX_REFACTOR.md) · [Phone accounts and recovery](docs/ACCOUNT_ACCESS.md) · [Usability review](docs/USABILITY_REVIEW.md) · [Finance and operations handoff](docs/FINANCE_RELEASE.md) · [Operator guide](docs/OPERATOR_GUIDE.md)
 
 ## Start the packaged build
 
@@ -33,7 +33,7 @@ npm run verify
 npm start
 ```
 
-`verify` runs the application tests, builds the Vite client and Worker, and checks the compiled release against a disposable database. `npm run dev` uses the same API with a local SQLite file. See [.env.example](.env.example) for local overrides.
+`npm run verify` runs the application tests, builds the Vite client and Worker, and checks the compiled release against a disposable database. `npx playwright test --project=edge` runs the isolated browser workflows. CI is configured to run Chromium, Edge, Firefox and WebKit projects independently; browser binaries can be installed with `npx playwright install chromium firefox webkit msedge`. `npm run dev` uses the same API with a local SQLite file. See [.env.example](.env.example) for local overrides.
 
 Run `npm run test:e2e` to build and exercise the account overlay, mobile account sheet, report due-bucket drill-down, scoped repair form and responsive shell in Microsoft Edge. The suite creates fictional records in an in-memory SQLite rehearsal and does not use the normal local workspace database.
 
@@ -58,7 +58,7 @@ The v0.9.5 Slice 01 implementation, acceptance evidence, screenshots and remaini
 
 The [owner-operator build notes](docs/OWNER_OPERATOR_BUILD.md) track the v1 implementation and verification against the current source.
 
-The P0 structured collection-reference implementation adds server-generated `{account_prefix}#{building_code}{house_number}` references, effective-dated review, migration preview and mobile tenant copy instructions. It is included in active production release `0.9.5-a19789a`. Its scenario evidence is in [the P0 implementation record](docs/COLLECTION_REFERENCE_SYSTEM.md) and [REF-01 to REF-26](docs/ACCEPTANCE_TESTS.md#p0-structured-collection-reference-acceptance-ref-01-to-ref-26); a real PayBill destination and tenant mapping remain unconfigured.
+The P0 structured collection-reference implementation adds server-generated `{account_prefix}#{building_code}{house_number}` references, effective-dated review, migration preview and mobile tenant copy instructions. It is included in active production release `0.9.5-a267cf0`, along with searchable switching among authorized tenant contexts. Its scenario evidence is in [the P0 implementation record](docs/COLLECTION_REFERENCE_SYSTEM.md) and [REF-01 to REF-26](docs/ACCEPTANCE_TESTS.md#p0-structured-collection-reference-acceptance-ref-01-to-ref-26); a real PayBill destination and tenant mapping remain unconfigured.
 
 ## Engineering and deployment
 

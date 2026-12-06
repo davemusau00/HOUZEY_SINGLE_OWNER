@@ -1,6 +1,6 @@
 # HOUZEY ERP engineering and release guide
 
-Version 0.9. The [account access runbook](ACCOUNT_ACCESS.md) covers the standalone phone sign-in, recovery, audit and deployment. The [finance and operations handoff](FINANCE_RELEASE.md) covers finance commands, reconciliation, attachments, reports and the backup utility.
+Version 0.9.5. The active production release and remaining acceptance gates are in the [release handoff](RELEASE_CANDIDATE.md). The [interface guide](UI_UX_REFACTOR.md), [interaction contracts](INTERACTION_SYSTEM.md), [insights](INSIGHTS.md), [communications](COMMUNICATIONS.md) and [collections follow-up](COLLECTIONS_FOLLOWUP.md) describe the current experience. The [account access runbook](ACCOUNT_ACCESS.md) covers standalone phone sign-in, recovery, audit and deployment. The [finance and operations handoff](FINANCE_RELEASE.md) covers finance commands, reconciliation, attachments, reports and backup.
 
 ## Application layout
 

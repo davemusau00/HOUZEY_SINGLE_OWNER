@@ -54,6 +54,6 @@ The client bundle is 538.39 kB minified and Vite reports its existing 500 kB ent
 
 ## Production cutover
 
-Release `0.9.5-3c188ac` is active at `/opt/houzey/current`; its exact archive SHA-256 is `b1cd52f1314ee7d90b9f6a51012f17c74276f39ecf0d94ace200e69c20f91f69`. The full release and routing evidence is in [Production deployment](../../PRODUCTION_DEPLOYMENT.md#production-release). The cutover changed only the Houzey current-release symlink and `houzey.service`; it did not change the schema, Nginx, DNS or other services. The schema 8 production database and account/property counts passed integrity checks before and after. The 0.9.4 release remains available for code rollback.
+Release `0.9.5-3c188ac` was active on 4 December; the current active release and routing evidence are in [Production deployment](../PRODUCTION_DEPLOYMENT.md#production-release-history-newest-first). The cutover changed only the Houzey current-release symlink and `houzey.service`; it did not change the schema, Nginx, DNS or other services. The current production state is recorded in the deployment history.
 
 Public HTTPS, TLS verification, HTTP-to-HTTPS redirect, health/readiness, anonymous account status, shell, JavaScript, CSS, manifest, service worker and offline page passed. Public files byte-match the verified release. The account status reports `needsSetup: false`; no authenticated production session was used, so owner and tenant browser flows are not claimed as live-verified. Automated fictional-account tests remain the authenticated workflow evidence.

@@ -16,7 +16,7 @@ Status: implemented and locally verified on the dedicated `refactor/v0.9.5-exper
 - No database migrations, server API changes, finance-engine changes or production-data access were introduced.
 - Added the selected due-chart drill-down and responsive header adjustment at widths up to 360px. The latter fixes measured horizontal overflow at 320px.
 - Playwright uses the existing phone rehearsal with in-memory SQLite and fictional Acacia/Jacaranda records. Browser coverage is local Edge on Windows; Android, Safari, screen readers, live push enrollment, KCB, printing hardware and tenant acceptance remain unverified.
-- The supplied package's broad multi-epic roadmap is preserved in `docs/refactor-v0.9.5/reference-pack/`; only Slice 01 is implemented in this branch.
+- The supplied package's broad multi-epic roadmap is preserved in `docs/refactor-v0.9.5/reference-pack/`. Slices 02–04 were integrated in later commits; see the current [implementation status](refactor-v0.9.5/IMPLEMENTATION_STATUS.md). Slice 05 hardening and external acceptance are tracked separately.
 
 ## Verification
 

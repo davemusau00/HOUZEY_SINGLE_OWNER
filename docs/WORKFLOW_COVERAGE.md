@@ -1,8 +1,8 @@
-# HOUZEY ERP v0.8 workflow coverage
+# HOUZEY ERP v0.9.5 workflow coverage
 
-The pre-consolidation demo is archived at Git commit `c3c11dbc7d7b330dbba61dde5b07661e78b554c4`. This release restores the following workflows inside the signed-in application. Each row gives the current entry point and the record to verify. The [local rehearsal](../README.md#practice-with-nine-roles) supplies separate account URLs for the Acacia scenario.
+This map describes current signed-in workflows and their review entry points. Each row gives the application area and record to verify. The [local rehearsal](../README.md#practice-with-nine-roles) supplies separate account URLs and isolated fictional records for browser checks.
 
-| Demo surface | Current entry point | Result to check |
+| Workflow | Current entry point | Result to check |
 | --- | --- | --- |
 | Today portfolio and activity | **Today** | Property and month filters, bills and protected balances, open tasks and recent property activity. |
 | Work queue and quick actions | **Work queue** or **+** in the header | Finance and procedure tasks join operational assignments, move-outs, expenses, payment evidence and failed notices. An open task links to its record. |
@@ -25,7 +25,7 @@ The pre-consolidation demo is archived at Git commit `c3c11dbc7d7b330dbba61dde5b
 
 ## Operating limits and follow-up
 
-The structured collection-reference workflow is implemented on `refactor/v0.9.5-experience` and remains a local candidate pending full release validation and a separately approved deployment. The currently live Slice 04 has not been changed by this work.
+The structured collection-reference workflow and searchable tenant context switching are included in active production release `0.9.5-a267cf0`. See [production deployment evidence](PRODUCTION_DEPLOYMENT.md); real bank configuration and tenant acceptance remain open.
 
 | Area | Release behaviour | Follow-up |
 | --- | --- | --- |

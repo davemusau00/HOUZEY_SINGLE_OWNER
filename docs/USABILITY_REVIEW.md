@@ -12,12 +12,12 @@ The product has distinct users paying, reconciling, managing and reviewing. Each
 | A reset, phone replacement or handover could leave a session open on another device | Credential changes revoke sessions. Users can review existing sessions, sign out everywhere or use the short shared-device session. |
 | Proof of access and login authority were easy to confuse | Login administration and property/book permissions are separate. The owner portal retains property-specific access. Scope and account status update on subsequent authenticated requests. |
 
-## Priorities for the client pilot
+## Current acceptance priorities
 
 | Priority | Gap | Acceptance check |
 | --- | --- | --- |
-| Before real access | MFA for workspace owner and technical admins | Enroll both privileged accounts, prove recovery with the enrolled method and demonstrate revocation without changing tenancy or book rights. |
-| Before real access | Client cutover, account support and households sharing a phone | Verify the chosen holder by tenancy, document separate owner and family access, rehearse a recycled number, and confirm former tenants can reach only authorised historical records. Hold one controlled phone-account rollout on the actual domain. |
+| Accepted current deferral | Privileged MFA | The product owner deferred MFA for the current manual-first deployment. MFA is not implemented and is not a blocker for this scoped release; revisit before broader v1.0 acceptance or enabling higher-risk automation. |
+| Before tenant onboarding | Account support and households sharing a phone | Verify the chosen identity by tenancy, document separate owner and family access, rehearse a recycled number, and confirm former tenants can reach only authorized historical records. Use the actual domain and private invitation links. |
 | Before real collections | Wrong PayBill and ambiguous matching handoff | Test representative bank entries for both receiving accounts. Let Finance see who must review ambiguous credits and how old they are. Keep the claim separate from verified payment and receipt issue. |
 | Before field rollout | Low-connectivity and shared-device checks | Reopen the installed app on the intended Android device, lose connectivity while working, reconnect, and test conflict and receipt-print fallback. Verify sign-out leaves no stale tenant view on the desk tablet. |
 | Before report handover | Phone-sized reports, Kiswahili and user assistance | Have a tenant find their last receipt and request a repair on a low-width phone. Have an owner find a payment, switch property and reconcile from a filtered report. Review inconsistent terminology and Kiswahili labels with real users. |
