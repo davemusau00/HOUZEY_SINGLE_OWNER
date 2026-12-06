@@ -315,7 +315,7 @@ test('tenant context, self-service, notices, statements and language work on mob
   await expect(page.getByRole('heading', { name: 'Tunawezaje kukusaidia?' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Tunawezaje kukusaidia?' })).toBeVisible();
-  const acaciaValue = await page.getByLabel('Chagua jengo au ruhusa').locator('option').filter({ hasText: 'Acacia Court' }).getAttribute('value');
+  const acaciaValue = await page.getByLabel('Chagua jengo au ruhusa').locator('option').filter({ hasText: 'MAIN / B04' }).getAttribute('value');
   await page.getByLabel('Chagua jengo au ruhusa').selectOption(acaciaValue);
   await expect(page.locator('.portal-context-heading')).toContainText('Acacia Court');
   const tenantMobileNav = page.locator('.ops-tenant-bottom-nav');
@@ -338,10 +338,16 @@ test('tenant notice inbox keeps a desktop split reader and responsive property c
     if (!property || !membership) return null;
     const model = await fetch(`/api/v1/properties/${property.id}/operations?membership=${encodeURIComponent(membership.id)}`)
       .then(response => response.json());
+    const otherMembership = property.memberships.find(row => row.role === 'tenant' && row.id !== membership.id);
+    const otherModel = otherMembership && await fetch(`/api/v1/properties/${property.id}/operations?membership=${encodeURIComponent(otherMembership.id)}`)
+      .then(response => response.json());
+    const otherUnit = otherModel?.units.find(row => row.id === otherModel.tenancies[0]?.unit);
     const notice = model.deliveries.find(row => row.title === 'Welcome to Acacia Court');
-    return { propertyId: property.id, membershipId: membership.id, noticeId: notice?.id };
+    return { propertyId: property.id, membershipId: membership.id, noticeId: notice?.id,
+      otherMembershipId: otherMembership?.id, otherUnitCode: otherUnit?.code };
   });
   expect(context?.noticeId).toBeTruthy();
+  expect(context?.otherMembershipId).toBeTruthy();
   await page.goto(`/?view=portal&scope=${encodeURIComponent(context.propertyId)}&membership=${encodeURIComponent(context.membershipId)}&tab=Notices&target=${encodeURIComponent(context.noticeId)}`);
   await expect(page.getByRole('heading', { name: 'Your notices' })).toBeVisible();
   await expect(page.locator('.notice-list-pane')).toBeVisible();
@@ -351,6 +357,28 @@ test('tenant notice inbox keeps a desktop split reader and responsive property c
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('.workspace-nav')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/experience-slice-01/evidence/tenant-notices-desktop-1440.png', fullPage: true });
+  const contextPicker = page.getByLabel('Choose property or access');
+  const contextSearch = page.getByLabel('Search property or access');
+  const originalContext = await contextPicker.inputValue();
+  const otherContext = context.propertyId + '::' + context.otherMembershipId;
+  await contextSearch.fill('no permitted access matches');
+  await expect(page.getByRole('status').filter({ hasText: 'No other authorised property or access matches.' })).toBeVisible();
+  await expect(contextPicker).toHaveValue(originalContext);
+  await contextSearch.fill(context.otherUnitCode);
+  await expect(contextPicker.locator('option')).toHaveCount(2);
+  await expect(contextPicker).toHaveValue(originalContext);
+  await expect(contextPicker.locator('option').filter({ hasText: context.otherUnitCode })).toHaveCount(1);
+  await contextPicker.selectOption(otherContext);
+  await expect(page).toHaveURL(new RegExp('membership=' + context.otherMembershipId));
+  await expect(page.locator('.portal-context-heading')).toContainText(context.otherUnitCode);
+  await expect(page.locator('.notice-card')).toHaveCount(0);
+  await expect(page.getByText('No notices yet.')).toBeVisible();
+  await page.getByLabel('Search property or access').fill('MAIN / B04');
+  await contextPicker.selectOption(originalContext);
+  await expect(page.locator('.portal-context-heading')).toContainText('B04');
+  await expect(page.locator('.notice-card')).toHaveCount(1);
+  await page.locator('.notice-card').click();
+  await expect(page.locator('.notice-reader-title')).toHaveText('Welcome to Acacia Court');
   await page.setViewportSize({ width: 1024, height: 900 });
   await expect(page.locator('.responsive-notice-inbox')).toBeVisible();
   await expect(page.locator('.notice-list-pane')).toBeVisible();

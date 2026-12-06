@@ -63,6 +63,8 @@ const swahili = {
   'Choose a notice to read.': 'Chagua taarifa ya kusoma.', 'This notice is unavailable.': 'Taarifa hii haipatikani.',
   'Back to notices': 'Rudi kwenye taarifa', 'From': 'Kutoka', 'Delivered': 'Imetumwa', 'Read in inbox': 'Imesomwa kwenye kikasha',
   'Opening notice': 'Inafungua taarifa', 'Mark all notices as read': 'Weka taarifa zote kuwa zimesomwa',
+  'Search property or access': 'Tafuta jengo au ruhusa', 'Search by property, unit, or role': 'Tafuta kwa jengo, nyumba au jukumu',
+  'No other authorised property or access matches.': 'Hakuna jengo au ruhusa lingine lenye idhini linalolingana.',
   'Related actions': 'Vitendo vinavyohusiana', 'Property or access': 'Jengo au ruhusa', 'Choose property or access': 'Chagua jengo au ruhusa',
   'Choose a property or tenancy to continue.': 'Chagua jengo au upangaji ili kuendelea.', 'Property': 'Jengo',
   'Select a property or tenancy': 'Chagua jengo au upangaji',
@@ -404,16 +406,32 @@ const tenantPageTitles = {
 };
 
 export function PortalContextHeader({ title, property, unit, contexts = [], contextValue, onContextChange, headingRef, t }) {
+  const [contextSearch, setContextSearch] = useState('');
   const hasSwitcher = contexts.length > 1;
-  const contextLabel = context => [context.property, context.role === 'tenant' ? context.label : t(roles[context.role] ?? context.role)]
+  const contextLabel = context => [context.property, context.label, t(roles[context.role] ?? context.role)]
     .filter(Boolean).join(' · ');
+  const search = contextSearch.trim().toLocaleLowerCase();
+  const matchingContexts = contexts.filter(context => !search || contextLabel(context).toLocaleLowerCase().includes(search));
+  const currentContext = contexts.find(context => context.value === contextValue);
+  const visibleContexts = !search ? contexts : matchingContexts.some(context => context.value === contextValue) ? matchingContexts :
+    [currentContext, ...matchingContexts].filter(Boolean);
   return <header className="pilot-book-head portal-context-header">
     <div className="portal-context-heading">
-      {hasSwitcher ? <label className="pilot-field portal-context-switcher"><span>{t('Property or access')}</span>
-        <select aria-label={t('Choose property or access')} value={contextValue} onChange={event => onContextChange(event.target.value)}>
-          {contexts.map(context => <option key={context.value} value={context.value}>{contextLabel(context)}</option>)}
-        </select>
-      </label> : <p className="pilot-kicker">{[property, unit].filter(Boolean).join(' · ')}</p>}
+      {hasSwitcher ? <div className="portal-context-switcher">
+        <label className="pilot-field"><span>{t('Search property or access')}</span>
+          <input type="search" value={contextSearch} onChange={event => setContextSearch(event.target.value)}
+            aria-label={t('Search property or access')} placeholder={t('Search by property, unit, or role')} />
+        </label>
+        {visibleContexts.length > 0 && <label className="pilot-field"><span>{t('Property or access')}</span>
+          <select aria-label={t('Choose property or access')} value={contextValue} onChange={event => {
+            setContextSearch('');
+            onContextChange(event.target.value);
+          }}>
+            {visibleContexts.map(context => <option key={context.value} value={context.value}>{contextLabel(context)}</option>)}
+          </select>
+        </label>}
+        {search && matchingContexts.length === 0 && <p className="muted" role="status">{t('No other authorised property or access matches.')}</p>}
+      </div> : <p className="pilot-kicker">{[property, unit].filter(Boolean).join(' · ')}</p>}
       <h1 ref={headingRef} tabIndex={-1}>{t(title)}</h1>
     </div>
   </header>;

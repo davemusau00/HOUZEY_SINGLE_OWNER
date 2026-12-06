@@ -74,6 +74,13 @@ async function seed() {
     const model = await call(path);
     await change('grant-activate', { id: model.grants.find(grant => grant.subject === subject).id });
   }
+  const secondTenantUnit = (await change('unit-save', { code: 'B05', houseNumber: 'B05', block: 'MAIN', type: 'Apartment', rent: 950_000 })).target;
+  const secondTenantLease = (await change('lease-create', { unit: secondTenantUnit, name: 'Sample Tenant Household',
+    contact: 'REHEARSAL-B05', reference: 'REHEARSAL-B05', locale: 'en', start: '2026-01-01', end: '',
+    rent: 950_000, water: 0, deposit: 0, dueDay: 5 })).target;
+  const secondTenantGrant = await change('draft-grant', { subject: 'acacia-tenant', name: 'Sample Tenant Household',
+    role: 'tenant', scope: secondTenantLease });
+  await change('grant-activate', { id: secondTenantGrant.target });
   await change('settings-save', { instructions: 'Use the sample PayBill record in the rehearsal. Keep your collection reference with your payment.',
     instructionsSw: 'Tumia taarifa ya mfano ya PayBill. Weka kumbukumbu yako ya malipo.' });
   const repair = await change('repair-create', { title: 'Kitchen tap leaks', detail: 'The tap drips when closed.', unit: 'demo-unit-b04', priority: 'normal' });
