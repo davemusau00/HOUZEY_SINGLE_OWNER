@@ -840,7 +840,15 @@ test('structured collection references generate at onboarding and migrate only a
     assert.equal(migrated.collection.destination.fields, '5551234#NORTH0012');
     assert.equal((await view(db, p)).tenancies.find(row => row.id === legacy).collectionReferences.at(-1).status, 'approved');
 
-    let book = await issue(db, p, await openBook(db, p, todayInKenya().slice(0, 7)));
+    const effectiveDate = todayInKenya();
+    const currentPeriod = effectiveDate.slice(0, 7);
+    const dueDate = currentPeriod + '-05'; // leaseBody assigns the fifth as the due day
+    let billingPeriod = currentPeriod;
+    if (dueDate < effectiveDate) {
+      const [year, month] = currentPeriod.split('-').map(Number);
+      billingPeriod = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 7);
+    }
+    const book = await issue(db, p, await openBook(db, p, billingPeriod));
     const immutableBill = structuredClone(book.issued.bills.find(row => row.tenancy === legacy));
     assert.equal(immutableBill.reference, '5551234#NORTH0012');
     assert.equal(immutableBill.collectionPaybill, '7123000');
