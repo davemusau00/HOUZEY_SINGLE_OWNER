@@ -29,7 +29,7 @@ Do not add real tenant grants or configure live collection instructions on this 
 
 ### Structured PayBill references — code deployed, live setup still pending
 
-The structured reference controls and tenant inbox/mobile navigation are included in production release `0.9.5-a19789a`. No actual bank-confirmed PayBill destination, account prefix, block code or tenant mapping is configured for Jacaranda Court. Use the review flow only after the receiving account, legal holder and format have been confirmed with the bank; do not use the fictional collection aliases in tenant instructions.
+The structured reference controls, tenant inbox/mobile navigation and searchable tenant context switching are included in production release `0.9.5-a267cf0`. No actual bank-confirmed PayBill destination, account prefix, block code or tenant mapping is configured for Jacaranda Court. Use the review flow only after the receiving account, legal holder and format have been confirmed with the bank; do not use the fictional collection aliases in tenant instructions.
 
 The candidate uses `{account_prefix}#{building_code}{house_number}`. House numbers are registered as text, so keep leading zeroes. Building codes must be explicitly assigned to existing blocks; they are never inferred from the building name.
 
