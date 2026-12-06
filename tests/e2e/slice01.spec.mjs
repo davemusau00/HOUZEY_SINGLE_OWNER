@@ -391,6 +391,42 @@ test('tenant notice inbox keeps a desktop split reader and responsive property c
   await expect(page.getByText('This notice is unavailable.')).toBeVisible();
 });
 
+test('tenant context switching preserves scoped finance views and property revision', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, 'tenant');
+  const before = await page.evaluate(async () => {
+    const workspace = await fetch('/api/v1/workspace').then(response => response.json());
+    const property = workspace.properties.find(row => row.name === 'Acacia Court');
+    const memberships = property?.memberships?.filter(row => row.role === 'tenant') ?? [];
+    const views = await Promise.all(memberships.map(async membership => {
+      const model = await fetch(`/api/v1/properties/${property.id}/operations?membership=${encodeURIComponent(membership.id)}`)
+        .then(response => response.json());
+      return { id: membership.id, value: property.id + '::' + membership.id, label: membership.label,
+        revision: model.version, finance: model.finance };
+    }));
+    return property ? { id: property.id, views } : null;
+  });
+  expect(before?.views.length).toBeGreaterThanOrEqual(2);
+
+  const selector = page.getByLabel('Choose property or access');
+  await page.goto(`/?view=portal&scope=${encodeURIComponent(before.id)}&membership=${encodeURIComponent(before.views[0].id)}&tab=Rent`);
+  await expect(selector).toHaveValue(before.views[0].value);
+  await expect(page.locator('.portal-context-heading')).toContainText(before.views[0].label);
+  await selector.selectOption(before.views[1].value);
+  await expect(page).toHaveURL(new RegExp('membership=' + before.views[1].id));
+  await expect(page.locator('.portal-context-heading')).toContainText(before.views[1].label);
+  await selector.selectOption(before.views[0].value);
+  await expect(page).toHaveURL(new RegExp('membership=' + before.views[0].id));
+
+  const after = await page.evaluate(async ({ propertyId, views }) => Promise.all(views.map(async view => {
+    const model = await fetch(`/api/v1/properties/${propertyId}/operations?membership=${encodeURIComponent(view.id)}`)
+      .then(response => response.json());
+    return { id: view.id, value: propertyId + '::' + view.id, label: view.label,
+      revision: model.version, finance: model.finance };
+  })), { propertyId: before.id, views: before.views });
+  expect(after).toEqual(before.views);
+});
+
 test('caretaker home prioritizes scoped field tasks, review status and local drafts', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'caretaker');

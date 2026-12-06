@@ -1,0 +1,53 @@
+name: Verify HOUZEY
+
+on:
+  push:
+    branches: [main, refactor/v0.9.5-experience]
+  pull_request:
+    branches: [main, refactor/v0.9.5-experience]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up production-compatible Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.23.0
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run unit, integration, build and compiled smoke checks
+        run: npm run verify
+
+      - name: Install supported Playwright browsers
+        run: npx playwright install chromium firefox webkit msedge
+
+      - name: Run isolated Chromium workflows
+        run: npx playwright test --project=chromium
+
+      - name: Run isolated Edge workflows
+        run: npx playwright test --project=edge
+
+      - name: Run isolated Firefox workflows
+        run: npx playwright test --project=firefox
+
+      - name: Run isolated WebKit workflows
+        run: npx playwright test --project=webkit
+
+      - name: Audit production and development dependencies
+        run: npm audit --audit-level=low
