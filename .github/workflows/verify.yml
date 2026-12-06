@@ -18,6 +18,8 @@ jobs:
   verify:
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      HOUZEY_E2E_BROWSERS: chromium,edge,firefox,webkit
     steps:
       - name: Check out source
         uses: actions/checkout@v4
