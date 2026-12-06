@@ -152,7 +152,7 @@ These IDs match the supplied P0 correction and are separate from the earlier TEN
 | TEN-UX-12 | P0 | Interface language selection is available in AccountMenu and absent from the portal header. |
 | TEN-UX-13 | P0 | English/Kiswahili preference updates immediately and persists after reload. |
 | TEN-UX-14 | P0 | Tenant-only desktop users do not receive a redundant single-item workspace sidebar. |
-| TEN-UX-15 | P0 | Multi-property and multi-membership accounts retain authorised context switching. |
+| TEN-UX-15 | P0 | Multi-property and multi-membership accounts retain authorised context switching; search filters authorised property, unit and role choices, preserves the active context and reports no-match clearly. |
 | TEN-UX-16 | P0 | Notice search and filters operate on authorised records and expose clear empty states. |
 | TEN-UX-17 | P0 | Unauthorised notice identifiers cannot disclose another tenancy's content. |
 | TEN-UX-18 | P0 | Existing tenant finance, support and operational workflows remain functional. |

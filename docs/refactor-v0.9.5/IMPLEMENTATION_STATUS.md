@@ -2,6 +2,14 @@
 
 ## Current status - tenant interface and notice inbox
 
+### Searchable tenant context switching - candidate for production (6 December 2026)
+
+The tenant portal now offers a search field when an account has multiple authorised property or tenancy contexts. Search checks the existing grant-backed property, unit and role labels. The native context selector keeps the active membership selected while filtering, reports when no other match exists, and clears the search after a context switch. The selector is width-constrained to prevent mobile overflow. The rehearsal fixture now gives one sample tenant two separate tenancies in the same property so the browser suite verifies same-property switching and isolated notice lists.
+
+Clean-install verification on the release-candidate worktree based on `9b87845`, including the tenant guide update recorded here: `npm ci` completed, `npm run verify` passed all 74 tests plus the production build and compiled smoke, `npx playwright test` passed all 11 Edge scenarios, and `npm audit --audit-level=low` found zero vulnerabilities. The build retains the existing approximately 586 kB main JavaScript chunk warning. `TEN-UX-15` is now Pass; its evidence is in the [acceptance tracker](reference-pack/acceptance_tracker.csv). The structured-reference test now selects the first bill period whose due date is on or after the effective migration date.
+
+No API, database schema, ledger, or provider behavior changed. The candidate has not yet replaced production release `0.9.5-a19789a`; no rehearsal seed was run against the live database. Live tenant/device and provider acceptance remain open.
+
 ### P0 tenant-interface correction evidence (5 December 2026)
 
 The correction is implemented on this branch at `bd6217c`, with exact Help-record route assertions in `b87ae07`; the full-suite timeout adjustment is in `a016760`. The tenant browser checks now verify the unread badge before reading and after full reload, global notification-to-notice routing, account-menu language selection and persistence, notice card fields, one page heading, and split/single reader layouts at the specified widths. Payment enquiry, repair and bill dispute submissions each reopen their matching scoped record. The reader heading has a visible green keyboard-focus outline. Captures at 390px and 1440px were refreshed from the passing Edge rehearsal.
