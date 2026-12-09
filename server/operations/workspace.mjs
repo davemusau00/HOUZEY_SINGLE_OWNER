@@ -133,7 +133,8 @@ async function ensureState(db, ctx) {
 
 const pushMessageActions = new Set(['thread-create', 'thread-reply', 'notice-send', 'campaign-confirm']);
 
-export async function updateOperations(db, id, subject, action, body, key, { actor, pushEnabled = false } = {}) {
+export async function updateOperations(db, id, subject, action, body, key, { actor, pushEnabled = false, continuousEvent = false } = {}) {
+  requireInput(action !== 'continuous-portal-notice' || continuousEvent === true && !pushEnabled, 'Internal isolated delivery only.', 403);
   const changesIntegration = action === kcbOnboardingAction;
   if (changesIntegration) {
     requireInput(actor?.authority === 'owner' && actor.id === subject && actor.scope === subject,

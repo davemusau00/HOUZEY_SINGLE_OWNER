@@ -74,7 +74,7 @@ function PropertySettings({ model, target, go, send, saveKcbOnboarding, busy, he
 }
 
 export default function OperationsPage({
-  route, model, properties, go, openBook, send, saveKcbOnboarding, busy, print, help, canCreate, tenantMobileNav, tenantOnly, locale, contexts,
+  route, model, properties, go, openBook, send, saveKcbOnboarding, busy, print, help, canCreate, tenantMobileNav, tenantOnly, locale, contexts, simpleOwner,
 }) {
   const { view, target } = route;
   const targetReady = view !== 'census' || target === 'new-unit-check' || model?.census?.some(check => check.id === target);
@@ -103,7 +103,7 @@ export default function OperationsPage({
   const selectedProperty = properties.find(row => row.id === route.scope) ?? (properties.length === 1 || view === 'portal' ? properties[0] : null);
   if (!selectedProperty) return <Panel title="Choose a property" subtitle="Select the property you want to work in.">
     <div className="pilot-help-list">{properties.map(property => <button type="button" className="pilot-help-option" key={property.id}
-      onClick={() => go({ view, scope: property.id })}><span><strong>{property.name}</strong>
+      onClick={() => go({ view, scope: property.id, period: route.period, owner: route.owner, ...(target?.startsWith('new-') && { target }) })}><span><strong>{property.name}</strong>
         <small>{(property.memberships ?? [{ role: property.role }]).map(item => roles[item.role]).filter(Boolean).join(' · ')}</small></span></button>)}</div>
   </Panel>;
   const selected = selectedProperty.id;
@@ -115,7 +115,7 @@ export default function OperationsPage({
   </Panel>;
   const content = model && allowed[view].includes(model.role);
   const financial = view === 'payments' || view === 'owner-finance';
-  const props = { model, target, send, busy, go, openBook, help };
+  const props = { model, target, send, busy, go, openBook, help, simpleOwner, initialUnit: view === 'tenants' && route.tab?.startsWith('house:') ? route.tab.slice(6) : null, initialTenancy: view === 'payments' && route.tab?.startsWith('tenant:') ? route.tab.slice(7) : null, reminderSelection: view === 'messages' && target === 'new-broadcast' ? route.tab : null };
   return <div className="stack" id={'pilot-ops-' + view} tabIndex={-1}>
     {view === 'settings' && <header className="pilot-book-head"><h1>Property settings</h1></header>}
     {!financial && !(view === 'portal' && (tenantOnly || model?.role === 'tenant')) && <div className="ops-filter-bar">
@@ -132,16 +132,16 @@ export default function OperationsPage({
         Open settings for {properties.find(row => row.id === selected)?.name}
       </Button>}
     </div>}
-    {content && view === 'units' && <Units {...props} />}
+    {content && view === 'units' && <Units key={model.id + ':' + model.membership} {...props} />}
     {content && view === 'census' && <Census key={model.id} {...props} />}
     {content && view === 'checklists' && <Checklists key={model.id} {...props} />}
     {content && view === 'readings' && <MeterReadings key={model.id} {...props} />}
     {content && view === 'tenants' && <Tenancies {...props} />}
     {content && view === 'repairs' && <Repairs {...props} />}
-    {content && view === 'messages' && <Messages key={model.id + ':' + (model.deliveries.some(row => row.id === target) ? 'notices' : 'inbox')} {...props} />}
+    {content && view === 'messages' && <Messages key={model.id + ':' + model.membership + ':' + (target === 'new-broadcast' ? 'broadcast:' + (route.tab ?? '') : model.deliveries.some(row => row.id === target) ? 'notices' : 'inbox')} {...props} />}
     {content && view === 'settings' && <PropertySettings {...props} saveKcbOnboarding={saveKcbOnboarding} />}
-    {content && view === 'payments' && <><Enquiries {...props} /><ArrearsDesk {...props} /></>}
-    {content && view === 'owner-finance' && <><SpendingRequests {...props} /><Expenses {...props} /></>}
+    {content && view === 'payments' && <><Enquiries key={model.id + ':' + model.membership + ':' + (props.initialTenancy ?? '')} {...props} />{simpleOwner ? <details className="card card-pad pilot-disclosure"><summary>Arrears follow-up and payment promises</summary><ArrearsDesk {...props}/></details> : <ArrearsDesk {...props} />}</>}
+    {content && view === 'owner-finance' && <>{simpleOwner ? <><Expenses key={model.id + ':' + model.membership} {...props}/><SpendingRequests {...props}/></> : <><SpendingRequests {...props}/><Expenses {...props}/></>}</>}
     {content && view === 'portal' && <Portal key={model.id + ':' + model.membership} {...props} tab={route.tab} print={print}
       tenantMobileNav={tenantMobileNav} locale={locale} contexts={contexts}
       selectContext={value => {

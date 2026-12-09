@@ -1,3 +1,5 @@
+import { portalNotice } from '../../shared/continuous-portal-notice.mjs';
+import { expenseIntent } from '../../shared/expense-intent.mjs';
 import { covers, moneyRoles, overlaps, roles, staffRoles, teamRoles, todayInKenya, walkRoles } from '../../shared/operations.mjs';
 import { isDay, memo, requireInput, text } from '../books/inputs.mjs';
 import { canReadThread, team, tenancyUnits, visibleRepair } from './access.mjs';
@@ -377,11 +379,18 @@ export async function applyOperation(db, ctx, action, input, at) {
       requireInput(!input.repair || repair, 'Choose a repair from this property.');
       const reference = code(input.reference, 'the supplier or invoice reference', 80);
       requireInput(!data.expenses.some(row => row.reference === reference), 'This invoice reference already exists for the property.', 409);
+      let intent;
+      try { intent = expenseIntent(config.mode, member.role, input); }
+      catch (error) {
+        if (![403, 422].includes(error.status)) throw error;
+        requireInput(false, error.message, error.status);
+      }
       const row = { id: uuid(), amount, repair: repair?.id ?? null, title: text(input.title, 'an expense description', 120),
-        reference, maker: subject, at, status: 'review' };
+        reference, maker: subject, at, status: intent.status,
+        ...(intent.status === 'approved' && { review: { note: intent.note, at, by: member.name } }) };
       data.expenses.push(row);
-      emit(recipients(moneyRoles), 'Expense awaiting approval', 'owner-finance', row.id);
-      return { summary: 'Expense submitted', target: row.id };
+      if (intent.status === 'review') emit(recipients(moneyRoles), 'Expense awaiting approval', 'owner-finance', row.id);
+      return { summary: intent.status === 'approved' ? 'Expense recorded and approved; payment not yet matched' : 'Expense submitted', target: row.id };
     }
     case 'spend-request':
     case 'spend-review':
@@ -439,6 +448,18 @@ export async function applyOperation(db, ctx, action, input, at) {
         if (alert.subject === subject && alert.view === 'inbox' && alert.target === thread.id) alert.read = true;
       }
       return { summary: action === 'thread-reply' ? 'Reply sent' : 'Conversation opened', target: thread.id };
+    }
+    case 'continuous-portal-notice': {
+      allowed(member, ['operator']);
+      let plan;
+      try { plan = portalNotice(data, input, at, member.name); }
+      catch (error) { requireInput(false, error.message, error.status || 409); }
+      if (plan.status === 'skipped') return { summary: 'No active tenant recipient' };
+      if (!plan.existing) {
+        data.deliveries.push({ ...plan.notice, category: noticeCategory(plan.notice.category) });
+        emit(plan.subjects, plan.notice.title, 'portal', plan.id);
+      }
+      return { summary: 'Account update delivered in the tenant portal', target: plan.id };
     }
     case 'notice-draft': {
       allowed(member, walkRoles);

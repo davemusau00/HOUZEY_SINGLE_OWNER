@@ -35,7 +35,7 @@ function activeDestination(view) {
 }
 
 export function WorkspaceNavigation({ view, workspace, canCreate, navigate, busy, tenantMobileNav, tenantOnly,
-  moreOpen, openMore, closeMore }) {
+  moreOpen, openMore, closeMore, simpleOwner }) {
   useEffect(() => {
     if (!moreOpen) return;
     const phone = window.matchMedia('(max-width: 820px)');
@@ -47,7 +47,10 @@ export function WorkspaceNavigation({ view, workspace, canCreate, navigate, busy
   if (!workspace || tenantOnly) return null;
   const groups = navigationGroups(workspace, canCreate);
   const byView = new Map(groups.flatMap(([, links]) => links.map(link => [link[0], link])));
-  const shortcutViews = workspace.staff ? ['today', 'properties', 'payments', 'queue'] : ['portal', 'checklists', 'readings', 'accounts'];
+  if (simpleOwner) byView.set('rent', ['rent', 'Rent', 'wallet']);
+  const simplePrimary = ['today', 'properties', 'rent', 'repairs', 'owner-finance', 'messages'];
+  const simpleNames = {today: 'Home', 'owner-finance': 'Expenses'};
+  const shortcutViews = simpleOwner ? simplePrimary.slice(0,4) : workspace.staff ? ['today', 'properties', 'payments', 'queue'] : ['portal', 'checklists', 'readings', 'accounts'];
   const shortcuts = shortcutViews.flatMap(key => byView.has(key) ? [byView.get(key)] : []);
   const settingsViews = ['settings', 'accounts'];
   const moreLinks = groups.map(([section, links]) => [section, links.filter(([key]) =>
@@ -60,13 +63,16 @@ export function WorkspaceNavigation({ view, workspace, canCreate, navigate, busy
   const item = ([key, name, icon], compact = false) => (
     <button key={key} type="button" aria-current={active === key ? 'page' : undefined} disabled={busy} onClick={() => navigate(key)}>
       <Icon name={icon} size={compact ? 20 : 18} />
-      <span>{compact && key === 'queue' ? 'Queue' : name}</span>
+      <span>{simpleOwner ? simpleNames[key] ?? (key === 'payments' ? 'Payment review' : name) : compact && key === 'queue' ? 'Queue' : name}</span>
     </button>
   );
 
   return <>
     <nav className="workspace-nav" aria-label="Workspace">
-      {groups.map(([section, links]) => <div className="ops-nav-group" key={section}>
+      {simpleOwner ? <div className="ops-nav-group"><span>Your properties</span>
+        {simplePrimary.flatMap(key => byView.has(key) ? [item(byView.get(key))] : [])}
+        <button type="button" aria-haspopup="dialog" aria-expanded={moreOpen} disabled={busy} onClick={openMore}><Icon name="more" size={18}/><span>More</span></button>
+      </div> : groups.map(([section, links]) => <div className="ops-nav-group" key={section}>
         <span>{section}</span>
         {links.map(link => item(link))}
       </div>)}

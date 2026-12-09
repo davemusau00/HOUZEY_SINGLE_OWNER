@@ -5,6 +5,8 @@ import { roles, walkRoles } from '../../../shared/operations.mjs';
 import { dayLabel, kes } from '../../lib/format.mjs';
 import { Amount, CommandForm, Field, leaseOptions, Note, Panel, Reveal, Select, Status, Timeline, unitOptions } from './forms.jsx';
 import { request } from '../../lib/api.mjs';
+import { QuickForm } from './QuickForm.jsx';
+import { readReminderTab } from '../../../shared/reminder-selection.mjs';
 
 export function Inbox({ model, send, busy, target, select, t = value => value }) {
   const [open, setOpen] = useState(false);
@@ -80,14 +82,14 @@ function Notices({ model, send, busy, target }) {
   </Panel>;
 }
 
-export function Messages({ model, send, busy, target, go }) {
-  const [tab, setTab] = useState(target && model.deliveries.some(notice => notice.id === target) ? 'Tenant notices' : 'Team inbox');
+export function Messages({ model, send, busy, target, go, simpleOwner, reminderSelection }) {
+  const [tab, setTab] = useState(target && model.deliveries.some(notice => notice.id === target) ? 'Tenant notices' : (target === 'new-broadcast' || !target && simpleOwner) && ['operator','manager'].includes(model.role) ? 'Broadcasts' : 'Team inbox');
   const canDeliver = walkRoles.includes(model.role);
   const canBroadcast = ['operator', 'manager'].includes(model.role);
   const tabs = ['Team inbox', ...(canDeliver ? ['Tenant notices'] : []), ...(canBroadcast ? ['Broadcasts'] : [])];
   return <div className="stack">
-    {tabs.length > 1 && <TabBar items={tabs} active={tab} onChange={setTab} label="Messages" />}
-    {tab === 'Broadcasts' && canBroadcast ? <Broadcasts model={model} send={send} busy={busy} /> :
+    {simpleOwner && canBroadcast && <div className="simple-section"><h2>Message your tenants</h2><p className="muted">Choose recipients, preview and confirm each broadcast. Delivery is tracked per tenant.</p><Button tone="primary" icon="message" onClick={() => go({view:'messages',scope:model.id,membership:model.membership,target:'new-broadcast'})}>New group message</Button></div>}{tabs.length > 1 && <TabBar items={tabs} active={tab} onChange={setTab} label="Messages" />}
+    {tab === 'Broadcasts' && canBroadcast ? <Broadcasts model={model} send={send} busy={busy} target={target} simpleOwner={simpleOwner} reminderSelection={reminderSelection} /> :
       tab === 'Tenant notices' && canDeliver ? <Notices model={model} send={send} busy={busy} target={target} /> :
       <Inbox model={model} send={send} busy={busy} target={target} select={(id, unread) => {
         go({ view: 'messages', scope: model.id, target: id });
@@ -102,19 +104,24 @@ const templateLabels = [
   ['maintenance_notice', 'Maintenance notice'], ['lease_renewal', 'Lease renewal'], ['custom', 'Custom message'],
 ];
 
-function BroadcastDraft({ model, send, busy, created }) {
-  const [template, setTemplate] = useState('announcement');
+function BroadcastDraft({ model, send, busy, created, target, simpleOwner, reminderSelection }) {
+  const initial=readReminderTab(reminderSelection, model.tenancies);
+  const [template, setTemplate] = useState(initial.requested ? 'rent_reminder' : 'announcement');
   const [locale, setLocale] = useState('tenant');
-  const [mode, setMode] = useState('all');
+  const [mode, setMode] = useState(initial.requested ? 'selected' : 'all');
+  const [recipientQuery, setRecipientQuery] = useState('');
+  const [recipients, setRecipients] = useState(initial.ids);
   const units = model.units ?? [];
   const blocks = [...new Set(units.map(unit => unit.block).filter(Boolean))].map(value => [value, value]);
   const floors = [...new Set(units.map(unit => unit.floor).filter(Boolean))].map(value => [value, value]);
-  return <Reveal label="New broadcast" id="new-broadcast">
+  return <QuickForm simpleOwner={simpleOwner || initial.requested} target={target} busy={busy} label="New group message" id="new-broadcast">
+    {initial.invalid && <p role="status" className="pilot-info">Some selected tenants are unavailable. Review the remaining selection before saving.</p>}
     <CommandForm label="Save broadcast draft" busy={busy} reset={false} read={(input, form) => ({
       template, locale, title: input.title, body: input.body,
       audience: { mode, due: input.due ?? 'all', block: input.block ?? '', floor: input.floor ?? '', unit: input.unit ?? '',
-        tenancyIds: form.getAll('tenancies') },
+        tenancyIds: mode === 'selected' ? recipients : [] },
     })} run={async input => {
+      if (mode === 'selected' && (!recipients.length || recipients.some(id=>!model.tenancies.some(t=>t.id===id)))) throw new Error('Choose available tenants before saving.');
       const result = await send('campaign-draft', input);
       if (result) created(result.target);
       return result;
@@ -131,18 +138,20 @@ function BroadcastDraft({ model, send, busy, created }) {
         <Select name="floor" label="Floor" required={false} items={floors} />
         <Select name="unit" label="Unit" required={false} items={unitOptions(units)} />
       </div>
-      {mode === 'selected' && <Select name="tenancies" label="Selected tenancies (use Ctrl or Shift to select more than one)" multiple size={5}
-        required={false} placeholder={null} items={leaseOptions(model.tenancies)} />}
+      {mode === 'selected' && <fieldset><legend>Choose tenants ({recipients.length}/40)</legend>
+        <Field label="Find tenant or reference" type="search" required={false} value={recipientQuery} onChange={event => setRecipientQuery(event.target.value)}/>
+        <div className="simple-recipient-list">{leaseOptions(model.tenancies).filter(([id,label]) => label.toLowerCase().includes(recipientQuery.toLowerCase()) || recipients.includes(id)).map(([id,label]) => <label key={id}><input type="checkbox" checked={recipients.includes(id)} disabled={recipients.length>=40&&!recipients.includes(id)} onChange={event=>setRecipients(old=>event.target.checked?[...old,id]:old.filter(value=>value!==id))}/>{label}</label>)}</div>
+        <Button type="button" tone="ghost" onClick={()=>setRecipients([])}>Clear selection</Button><small>Eligibility and balances are checked by the server when you preview.</small></fieldset>}
       {template === 'custom' && <>
         <Field name="title" label="Subject; supported fields: {{tenant_name}}, {{property_name}}, {{building_code}}, {{house_number}}, {{paybill}}, {{collection_reference}}, {{outstanding_balance}}, {{due_date}}, {{unit}}, {{bill_reference}}, {{eligible_balance}}" maxLength={120} />
         <Note name="body" label="Message; the same supported fields may be used" maxLength={1000} />
       </>}
       <p className="muted">Portal delivery and subscribed device push are available. SMS is unavailable: no provider is configured, no SMS is sent and no charges are incurred. Scheduled sending is disabled. Limit each campaign to 40 tenancies.</p>
     </CommandForm>
-  </Reveal>;
+  </QuickForm>;
 }
 
-function Broadcasts({ model, send, busy }) {
+function Broadcasts({ model, send, busy, target, simpleOwner, reminderSelection }) {
   const [campaigns, setCampaigns] = useState([]);
   const [selected, setSelected] = useState('');
   const [detail, setDetail] = useState(null);
@@ -196,7 +205,7 @@ function Broadcasts({ model, send, busy }) {
 
   return <div className="stack">
     <Panel title="Tenant broadcasts" subtitle="Create private portal notices for an authorised audience. Each tenancy receives its own notice.">
-      <BroadcastDraft model={model} send={send} busy={busy} created={create} />
+      <BroadcastDraft model={model} send={send} busy={busy} created={create} target={target} simpleOwner={simpleOwner} reminderSelection={reminderSelection} />
       {loading && <p className="muted" role="status">Loading broadcast history…</p>}
       {error && <p className="pilot-error" role="alert">{error}</p>}
       {campaigns.length > 0 && <div className="pilot-help-list">{campaigns.map(item => <button type="button" className="pilot-help-option" key={item.id}
@@ -233,14 +242,14 @@ function Broadcasts({ model, send, busy }) {
   </div>;
 }
 
-export function EnquiryForm({ model, send, busy, tenant, t = value => value, onSuccess }) {
+export function EnquiryForm({ model, send, busy, tenant, t = value => value, onSuccess, initialTenancy }) {
   return <CommandForm label={t(tenant ? 'Send for review' : 'Record payment evidence')} busy={busy} amounts={['amount']}
     run={async input => {
       const result = await send(tenant ? 'payment-enquiry' : 'payment-evidence', input);
       if (result) onSuccess?.(result);
       return result;
     }}>
-    {!tenant && <Select name="tenancy" label="Tenancy" items={leaseOptions(model.tenancies)} />}
+    {!tenant && <Select name="tenancy" label="Tenancy" defaultValue={model.tenancies.some(row => row.id === initialTenancy) ? initialTenancy : ''} items={leaseOptions(model.tenancies)} />}
     <div className="pilot-form-grid">
       <Field name="reference" label={t('Transaction reference')} maxLength={80} />
       <Field name="date" label={t('Value date')} type="date" />
@@ -253,7 +262,7 @@ export function EnquiryForm({ model, send, busy, tenant, t = value => value, onS
   </CommandForm>;
 }
 
-export function Enquiries({ model, send, busy, target, print, t = value => value, hideCreate = false }) {
+export function Enquiries({ model, send, busy, target, print, t = value => value, hideCreate = false, simpleOwner, initialTenancy }) {
   const tenant = model.role === 'tenant';
   const review = ['operator', 'finance'].includes(model.role);
   const [filter, setFilter] = useState('all');
@@ -262,9 +271,9 @@ export function Enquiries({ model, send, busy, target, print, t = value => value
     (!channel || (row.channelVerified?.id ?? row.reported?.id) === channel));
   return <Panel title={t(tenant ? 'Payment enquiries' : 'Payment evidence and enquiries')}
     subtitle={tenant ? undefined : 'Link an approved receipt to evidence submitted by staff or tenants.'}>
-    {!hideCreate && <Reveal label={t(tenant ? 'Report a missing payment' : 'Record payment evidence')} id="new-payment">
-      <EnquiryForm model={model} send={send} busy={busy} tenant={tenant} t={t} />
-    </Reveal>}
+    {!hideCreate && <QuickForm simpleOwner={simpleOwner} target={target} busy={busy} label={t(tenant ? 'Report a missing payment' : 'Record payment evidence')} id="new-payment">
+      <EnquiryForm model={model} send={send} busy={busy} tenant={tenant} t={t} initialTenancy={initialTenancy} />
+    </QuickForm>}
     {!tenant && <div className="pilot-form-grid">
       <Select label="Review status" placeholder={null} value={filter} onChange={event => setFilter(event.target.value)}
         items={[[ 'all', 'All enquiries'], ['new', 'Awaiting review'], ['verified', 'Verified'], ['unconfirmed', 'Unconfirmed']]} />

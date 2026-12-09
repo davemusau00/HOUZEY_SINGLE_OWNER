@@ -40,6 +40,22 @@ test('account overlay stays in place and closes on outside click, Escape, Back a
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
 });
 
+test('simple owner pilot is opt-in, labels its finance boundary and can be turned off', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const enable = page.getByRole('button', { name: 'Try simpler owner view', exact: true });
+  await expect(enable).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Rent summary' })).toHaveCount(0);
+  await enable.click();
+  await expect(page.getByText('Pilot view. Finance setup is unchanged.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Rent summary' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quick actions' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
+  await page.getByRole('button', { name: 'Return to existing workspace', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Rent summary' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try simpler owner view', exact: true })).toBeVisible();
+});
+
 test('mobile account sheet protects unsaved password input and retains push settings', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
@@ -449,7 +465,7 @@ test('broadcast composer previews a bounded audience before explicit private por
   await page.goto('/?view=messages');
   await page.getByRole('button', { name: 'Broadcasts', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Tenant broadcasts' })).toBeVisible();
-  await page.getByText('New broadcast', { exact: true }).click();
+  await page.getByText('New group message', { exact: true }).click();
   await expect(page.getByText(/SMS is unavailable: no provider is configured, no SMS is sent and no charges are incurred/)).toBeVisible();
   await page.getByRole('button', { name: 'Save broadcast draft' }).click();
   await page.getByRole('button', { name: 'Preview audience' }).click();
@@ -478,6 +494,7 @@ test('structured PayBill settings require a second reviewer and keep tenant copy
       model.grants.some(grant => grant.role === 'tenant' && grant.active && grant.scope === row.id));
     const campaignLease = model.tenancies.find(row => !row.movedOut &&
       model.grants.some(grant => grant.role === 'tenant' && grant.active && grant.scope === row.id) &&
+      model.units.some(unit => unit.id === row.unit && typeof unit.houseNumber === 'string' && unit.houseNumber) &&
       !model.enquiries.some(enquiry => enquiry.tenancy === row.id && enquiry.status === 'new'));
     const campaignUnit = model.units.find(row => row.id === campaignLease?.unit);
     return { id: property.id, accountId: model.collection.accounts[0].id, unitId: unit.id, unitCode: unit.code, block: unit.block,
@@ -644,12 +661,14 @@ test('structured PayBill settings require a second reviewer and keep tenant copy
     await campaignPage.goto('/?view=messages&scope=' + encodeURIComponent(property.id));
     await campaignPage.getByRole('button', { name: 'Broadcasts', exact: true }).click();
     await expect(campaignPage.getByRole('heading', { name: 'Tenant broadcasts' })).toBeVisible();
-    await campaignPage.getByText('New broadcast', { exact: true }).click();
-    const campaignForm = campaignPage.locator('details.ops-reveal').filter({ hasText: 'New broadcast' });
+    await campaignPage.getByText('New group message', { exact: true }).click();
+    const campaignForm = campaignPage.locator('details.ops-reveal').filter({ hasText: 'New group message' });
     await campaignForm.getByLabel('Message template').selectOption('custom');
     await campaignForm.getByLabel('Language').selectOption('en');
     await campaignForm.getByLabel('Select recipients').selectOption('selected');
-    await campaignForm.getByLabel('Selected tenancies (use Ctrl or Shift to select more than one)').selectOption(property.campaignTenancyId);
+    const campaignRecipient = campaignForm.locator('.simple-recipient-list label').filter({ hasText: property.campaignUnitCode });
+    await expect(campaignRecipient).toHaveCount(1);
+    await campaignRecipient.locator('input').check();
     await campaignForm.getByLabel(/Subject; supported fields/).fill('{{property_name}} | {{building_code}} | {{house_number}}');
     await campaignForm.getByLabel(/Message; the same supported fields/)
       .fill('{{property_name}} | {{building_code}} | {{house_number}} | {{paybill}} | {{collection_reference}}');

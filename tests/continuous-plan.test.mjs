@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {planRentOccurrences,kenyaDate,occurrenceKey} from '../shared/continuous-rent-plan.mjs';import {auditCutover} from '../shared/cutover-audit.mjs';
+const ctx={id:'p',version:2,data:{units:[{id:'u'}],billing:{active:{id:'approved'}}}};
+const deps={applicableTerms:()=>[[{lease:{id:'t'}}]],calculate:()=>({lease:{id:'t'},first:{dueDay:5},rent:1000000,water:10000,from:'2026-12-01',until:'2027-01-01',partial:false}),readingsFor:async()=>null,destinationFor:()=>({id:'c',accountId:'a',fields:'1234567#DEMO12',paybill:'100001'})};
+test('Nairobi midnight advances date',()=>assert.equal(kenyaDate('2026-12-31T21:00:00Z'),'2027-01-01'));
+test('approved calculator and destination produce distinct occurrences',async()=>{const p=await planRentOccurrences(ctx,'2026-12','2026-12-01',deps);assert.equal(p.complete,true);assert.equal(p.charges.length,2);assert.equal(p.charges[0].reference,'1234567#DEMO12');assert.equal(p.charges[0].id,occurrenceKey('p','t','2026-12','rent'));});
+test('catch-up preserves original due date',async()=>{const p=await planRentOccurrences(ctx,'2026-12','2027-01-02',deps);assert.equal(p.charges[0].issued,'2027-01-02');assert.equal(p.charges[0].due,'2026-12-05');});
+test('unapproved routing blocks plan',async()=>assert.equal((await planRentOccurrences(ctx,'2026-12','2026-12-01',{...deps,destinationFor:()=>null})).complete,false));
+test('future month rejected',async()=>assert.rejects(planRentOccurrences(ctx,'2026-12','2026-11-30',deps)));
+test('duplicate occurrence blocks plan',async()=>assert.equal((await planRentOccurrences(ctx,'2026-12','2026-12-01',{...deps,applicableTerms:()=>[[{}],[{}]]})).complete,false));
+test('future move-in is not issued early',async()=>{const p=await planRentOccurrences(ctx,'2026-12','2026-12-01',{...deps,calculate:()=>({...deps.calculate(),from:'2026-12-15',partial:true})});assert.equal(p.charges.length,0);});
+const source={bills:[{property:'p',tenancy:'t',id:'b',due:'2026-12-05',issueDate:'2026-12-01',rent:600,water:0,reference:'1234567#DEMO12'}],holds:[{property:'p',tenancy:'t',deposit:100,credit:0}]};
+test('migration parity matches exact record identities',()=>assert.equal(auditCutover(source,structuredClone(source)).passed,true));
+test('same aggregate but wrong tenant fails migration',()=>{const t=structuredClone(source);t.bills[0].tenancy='other';assert.equal(auditCutover(source,t).passed,false);});
+test('historical due date and reference must survive',()=>{const t=structuredClone(source);t.bills[0].due='2027-01-05';t.bills[0].reference='other';assert.equal(auditCutover(source,t).issues.length,2);});
+test('duplicate or missing holds fail',()=>{assert.equal(auditCutover(source,{...source,holds:[]}).passed,false);assert.equal(auditCutover(source,{...source,holds:[...source.holds,...source.holds]}).passed,false);});

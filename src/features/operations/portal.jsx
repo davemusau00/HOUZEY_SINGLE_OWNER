@@ -1,3 +1,4 @@
+import { ContinuousFinanceGate } from './ContinuousFinancePanel.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrearsDesk, DisputeForm, FollowupVisits } from './arrears.jsx';
 import { Button, Icon, Modal, Tag } from '../../components.jsx';
@@ -253,7 +254,7 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
     const printable = { ...statement, id: snapshot?.statementId ?? (statementPeriod === 'all' ? statement.id : periodLabel(statementPeriod)),
       date: dayLabel(snapshot?.approvedAt ?? position?.asOf), status: snapshot ? t('Approved monthly statement') : statement.status,
       rows: [...summaryValues, ...paymentRows], table: { labels: statement.table.labels, rows: tableRows } };
-    return <div className="stack">
+    return <ContinuousFinanceGate property={model.id} membership={model.membership} view="statement" locale={locale}><div className="stack">
       <Select label={t('Reporting month')} items={[[ 'all', t('All periods') ], ...statementPeriods.map(period => [period, periodLabel(period)])]}
         placeholder={null} value={statementPeriod} onChange={event => setStatementPeriod(event.target.value)} />
       <Panel title={statement.title} subtitle={(snapshot ? t('Approved monthly statement') + ' · ' + dayLabel(snapshot.approvedAt) : statement.status)} className="ops-tenant-statement">
@@ -277,9 +278,10 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
         </li>)}
       </ol>
       </Panel>
-    </div>;
+    </div></ContinuousFinanceGate>;
   }
-  if (tab === 'History') return <div className="stack">
+  if (tab === 'History') return <ContinuousFinanceGate property={model.id} membership={model.membership} view="history" locale={locale}
+    renderArchive={row=><ReceiptActions propertyId={model.id} bookId={row.book} receiptId={row.id} print={print} t={t} />}><div className="stack">
     <Select label={t('Reporting month')} items={[[ 'all', t('All periods') ], ...statementPeriods.map(period => [period, periodLabel(period)])]}
       placeholder={null} value={historyPeriod} onChange={event => setHistoryPeriod(event.target.value)} />
     <Panel title={t('History')} className="ops-tenant-history">
@@ -307,7 +309,7 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
         empty={t('No payment reports.')}
         rows={model.enquiries.map(row => ['finance-' + row.id, row.reference, dayLabel(row.date), kes(row.amount), t(row.status === 'new' ? 'Awaiting review' : row.status === 'verified' ? 'Verified' : 'Unconfirmed')])} />
     </Panel>
-  </div>;
+  </div></ContinuousFinanceGate>;
   const unit = model.units.find(row => row.id === lease?.unit);
   const newestNotices = [...model.deliveries].sort((a, b) => {
     const aTime = noticeDeliveryTime(a), bTime = noticeDeliveryTime(b);
@@ -315,7 +317,7 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
     return aTime ? -1 : bTime ? 1 : b.id.localeCompare(a.id);
   }).slice(0, 2);
   return <div className="stack">
-    <Panel title={t('Rent and payments')} className="ops-tenant-finance" subtitle={position ? periodLabel(position.period) + ' · ' + t(position.source === 'closed' ? 'Approved close' : 'Verified activity') : undefined}>
+    <ContinuousFinanceGate property={model.id} membership={model.membership} locale={locale} actions={<div className="inline"><Button icon="receipt" onClick={()=>change('Help','new-payment')}>{t('Report a payment')}</Button><Button icon="wrench" onClick={()=>change('Help','new-repair')}>{t('Request a repair')}</Button><Button icon="message" onClick={()=>change('Notices')}>{t('Recent notices')}</Button></div>}><Panel title={t('Rent and payments')} className="ops-tenant-finance" subtitle={position ? periodLabel(position.period) + ' · ' + t(position.source === 'closed' ? 'Approved close' : 'Verified activity') : undefined}>
       <p className="ops-tenant-context">{unit ? unitName(unit) : ''}{term?.reference ? ' · ' + t('Collection reference') + ' ' + term.reference : ''}</p>
       {position ? <>
         <div className="ops-rent-balance"><span>{t('Verified amount due')}</span><strong>{kes(position.due)}</strong><small>{t('As of')} {dayLabel(position.asOf)}</small></div>
@@ -346,7 +348,7 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
           <span><strong>{row.title}</strong><small>{noticeDateLabel(noticeDeliveryTime(row), locale, t('Delivery time unavailable'))}</small></span><Icon name="chevronRight" />
         </button>)}
       </div>}
-    </Panel>
+    </Panel></ContinuousFinanceGate>
     <Panel title={t('Payment instructions')}>
       {destination ? <div className="ops-destination">
         {destination.buildingName && <div><small>{t('Building')}</small><strong>{destination.buildingName}</strong></div>}
@@ -361,7 +363,6 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
         instructions ? <p className="ops-preline">{instructions}</p> : <p className="muted">{t('Your property team has not added payment instructions.')}</p>}
       {!structured && term && <p>{t('Collection reference')} <strong>{term.reference}</strong></p>}
       {destination && <>
-        <p><strong>{t('Verified balance')}</strong> · {model.finance.position?.due == null ? t('Pending') : kes(model.finance.position.due)}</p>
         <p>{t('Open M-PESA, choose Lipa na M-PESA, then Pay Bill. Enter the PayBill number and account number shown here. Check the payee name before confirming. Keep your M-PESA PIN private.')}</p>
       </>}
       {copyInstructions && <Button icon="copy" className="pilot-copy" onClick={async () => {
@@ -371,11 +372,11 @@ function Tenant({ model, tab, send, busy, target, t, locale, print, change, help
       {copied === 'instructions' && <p role="status">{t('Instructions copied.')}</p>}
       {copied === 'failed' && <p role="status">{t('Copy failed. Select and copy the value manually.')}</p>}
     </Panel>
-    <Panel title={t('Issued bills')}>
+    <ContinuousFinanceGate property={model.id} membership={model.membership} legacyOnly><Panel title={t('Issued bills')}>
       <Table title={t('Issued bills')} linkRows labels={[t('Bill'), t('Month'), t('Due date'), t('Amount'), t('Balance'), t('Activity')]} empty={t('No bills have been issued.')}
         rows={bills.map(row => ['finance-' + row.id, row.id, periodLabel(row.period), dayLabel(row.due), kes(row.amount),
           row.balance == null ? t('Pending') : kes(row.balance), <Button icon="print" onClick={() => billDoc(row)}>{t('Print bill')}</Button>])} />
-    </Panel>
+    </Panel></ContinuousFinanceGate>
   </div>;
 }
 
@@ -444,10 +445,10 @@ export function Portal({ model, busy, send, target, tab: selected, go, print, he
   const t = value => locale === 'sw' ? swahili[value] ?? value : value;
   const tabs = role === 'tenant' ? [...tenantSections.map(([id]) => id), 'Notices']
     : role === 'caretaker' ? ['Today', 'Units', 'Repairs', 'Follow-ups', 'Expenses', 'Messages'] : ['Overview', 'Statements', 'Activity'];
-  const targetTab = target && (role === 'tenant' ? model.finance?.receipts.some(row => row.id === target) ? 'History'
+  const targetTab = target && (role === 'tenant' ? ['new-payment','new-repair','new-dispute'].includes(target) ? 'Help' : model.finance?.receipts.some(row => row.id === target) ? 'History'
     : model.repairs.some(row => row.id === target) || model.enquiries?.some(row => row.id === target) ||
       model.arrears?.disputes?.some(row => row.id === target) ? 'Help' : 'Notices'
-    : role === 'caretaker' && (model.threads.some(row => row.id === target) ? 'Messages' : model.expenseRequests.some(row => row.id === target) ? 'Expenses'
+    : role === 'caretaker' && (target === 'new-repair' ? 'Repairs' : target === 'new-spending' ? 'Expenses' : model.threads.some(row => row.id === target) ? 'Messages' : model.expenseRequests.some(row => row.id === target) ? 'Expenses'
       : (model.followUps ?? []).some(row => row.id === target) ? 'Follow-ups' : model.repairs.some(row => row.id === target) ? 'Repairs' : 'Today'));
   const tab = targetTab || (tabs.includes(selected) ? selected : tabs[0]);
   const change = (tab, target) => go({ view: 'portal', scope: model.id, membership: model.membership, tab, target }, { keepStatus: true });
@@ -504,6 +505,11 @@ function Caretaker({ model, tab, busy, send, target, t, change, go }) {
         <div><strong>{drafts.rows.length}</strong><span>{t('Local drafts')}</span><small>{drafts.online ? t('Submit when ready') : t('Waiting for a connection')}</small></div>
       </div>
       <div className="inline"><Tag>{t('Units')} · {model.units.length}</Tag></div>
+      <div className="inline ops-tenant-actions">
+        <Button tone="primary" icon="wrench" onClick={()=>change('Repairs','new-repair')}>{t('Request a repair')}</Button>
+        <Button icon="receipt" onClick={()=>change('Expenses','new-spending')}>{t('Request spending approval')}</Button>
+        <Button icon="buildings" onClick={()=>change('Units')}>{t('Units')}</Button>
+      </div>
     </Panel>}
     <Repairs model={model} send={send} busy={busy} target={target} t={t} drafts={drafts} />
     {tray}

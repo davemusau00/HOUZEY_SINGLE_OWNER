@@ -18,9 +18,22 @@ export function sitesIdentity(headers) {
   return { id, name };
 }
 
-export async function applicationFetch(request, db, serveAssets, { identity = null, phone = false, pushEnabled = false } = {}) {
+export async function applicationFetch(request, db, serveAssets, { identity = null, phone = false, pushEnabled = false, continuous = null } = {}) {
   const url = new URL(request.url);
-  if (apiRoute(url.pathname) !== null) return apiRequest(request, db, identity, { pushEnabled });
+  const route = apiRoute(url.pathname);
+  if (route === '/continuous/status' && request.method === 'GET') {
+    if (!identity?.id) return Response.json({error:'Sign in to HOUZEY'}, {status:401,headers:healthHeaders});
+    return Response.json({enabled:!!continuous}, {headers:healthHeaders});
+  }
+  // Legacy rent campaigns still read historical books. Disable their dispatch in the isolated continuous runtime.
+  if (continuous && request.method === 'POST' && /^\/properties\/[A-Za-z0-9_-]{1,80}\/operations\/(campaign-draft|campaign-preview|campaign-confirm|arrears-remind)$/.test(route ?? '')) {
+    return Response.json({error:'Legacy campaigns are unavailable in the isolated continuous-finance rehearsal. Use scoped portal account updates only.'}, {status:409,headers:healthHeaders});
+  }
+  if (route !== null && /^\/properties\/[A-Za-z0-9_-]{1,80}\/continuous(?:\/|$)/.test(route)) {
+    if (!continuous) return Response.json({ error: 'Continuous finance is not enabled.' }, { status: 404, headers: healthHeaders });
+    return continuous.handle(request, identity, route);
+  }
+  if (route !== null) return apiRequest(request, db, identity, { pushEnabled });
   if (url.pathname === '/demo' || url.pathname === '/demo/') {
     return Response.redirect(new URL('/', url), 308);
   }

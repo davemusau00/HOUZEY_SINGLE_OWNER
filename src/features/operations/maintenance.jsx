@@ -4,6 +4,8 @@ import { unitName } from '../../../shared/operations.mjs';
 import { dayLabel } from '../../lib/format.mjs';
 import { CommandForm, Field, Note, Panel, Reveal, Select, Status, Timeline, unitOptions } from './forms.jsx';
 import { EvidenceFiles } from './evidence.jsx';
+import { RepairOverview } from './SimpleOperations.jsx';
+import { QuickForm } from './QuickForm.jsx';
 
 const advance = {
   assigned: [['in_progress', 'Start work'], ['done', 'Mark work done'], ['new', 'Unassign']],
@@ -57,16 +59,18 @@ function RepairRecord({ record, model, send, busy, target, t, drafts }) {
   </details>;
 }
 
-export function Repairs({ model, send, busy, target, t = value => value, drafts, go, hideCreate = false }) {
+export function Repairs({ model, send, busy, target, t = value => value, drafts, go, hideCreate = false, simpleOwner }) {
   const [filter, setFilter] = useState('open');
   const tenant = model.role === 'tenant';
   const field = model.role === 'caretaker';
   const selected = model.repairs.filter(row => row.id === target || filter === 'all' || filter === 'open' && row.status !== 'closed' || filter === row.status);
   const manager = ['operator', 'manager'].includes(model.role);
   return <div className="stack">
+    {simpleOwner && !tenant && !field && <RepairOverview rows={model.repairs} filter={filter} setFilter={setFilter}
+      create={model.units.length && !hideCreate ? () => go({view:'repairs',scope:model.id,membership:model.membership,target:'new-repair'}) : null}/>}
     <Panel title={t(tenant ? 'Your repair requests' : field ? 'Assigned jobs' : 'Repairs')} subtitle={tenant ? undefined : t('Open a job to see its work and handover history.')}>
-      {(tenant || model.units.length > 0) && !hideCreate && <Reveal label={t('Request a repair')} id="new-repair"><RepairRequest model={model} send={send} busy={busy} tenant={tenant} t={t} offline={drafts?.online === false}
-        saveDraft={field && drafts ? input => drafts.save('repair-create', input) : undefined} /></Reveal>}
+      {(tenant || model.units.length > 0) && !hideCreate && <QuickForm simpleOwner={simpleOwner || field} target={target} busy={busy} label={t('Request a repair')} id="new-repair"><RepairRequest model={model} send={send} busy={busy} tenant={tenant} t={t} offline={drafts?.online === false}
+        saveDraft={field && drafts ? input => drafts.save('repair-create', input) : undefined} /></QuickForm>}
       <TabBar label={t('Show repairs')} items={[{ id: 'open', label: t('Open') }, { id: 'closed', label: t('Closed') }, { id: 'all', label: t('All') }]} active={filter} onChange={setFilter} />
       {selected.map(record => <RepairRecord key={record.id} model={model} record={record} send={send} busy={busy} target={target} t={t} drafts={drafts} />)}
       {!selected.length && <p className="muted">{t('No repairs in this view.')}</p>}

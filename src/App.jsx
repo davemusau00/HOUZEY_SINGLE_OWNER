@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { learningStatus, orientation } from '../shared/help-content.mjs';
-import { staffRoles, roles } from '../shared/operations.mjs';
+import { staffRoles, roles, todayInKenya } from '../shared/operations.mjs';
 import { flushSync } from 'react-dom';
 import { Brand, Button, Icon, Modal } from './components.jsx';
 import BookView from './features/books/BookView.jsx';
@@ -171,9 +171,15 @@ function Workspace({ account, signOut, sessionEnded }) {
 
   const desk = useResource(account ? '/workspace' : null, workspaceRevision + revision, { retain: true });
   const workspace = desk.value;
-  const portalOnly = workspace && !workspace.staff && route.view === 'today';
+  const [simplePreference, setSimplePreference] = useState(() => {
+    try { return localStorage.getItem('houzey.simple-owner.' + account.id) === '1'; } catch { return false; }
+  });
+  const simpleEligible = Boolean(workspace?.staff && (account.mode !== 'phone' || account.authority === 'owner'));
+  const simpleOwner = simpleEligible && simplePreference;
+  const requestedRoute = route.view === 'rent' && !simpleOwner ? { ...route, view: 'today', target: null } : route;
+  const portalOnly = workspace && !workspace.staff && requestedRoute.view === 'today';
   const staffRoute = portalOnly && operationalProperties(workspace, 'portal').length > 0 ? { view: 'portal' } :
-    portalOnly && workspace.accountsAdmin ? { view: 'accounts' } : route;
+    portalOnly && workspace.accountsAdmin ? { view: 'accounts' } : simpleOwner && ['today', 'rent'].includes(requestedRoute.view) && !requestedRoute.period ? { ...requestedRoute, period: todayInKenya().slice(0,7) } : requestedRoute;
   const canCreate = account.mode !== 'phone' || account.authority === 'owner';
   const tenantOnly = !workspace?.staff && !workspace?.accountsAdmin && workspace?.properties.length > 0 &&
     workspace.properties.every(row => row.memberships?.length && row.memberships.every(item => item.role === 'tenant'));
@@ -435,7 +441,7 @@ function Workspace({ account, signOut, sessionEnded }) {
   })));
   const operationPage = <OperationsPage route={staffRoute} model={portalModel} properties={operationProperties} go={go}
     openBook={openBook} send={sendOperation} saveKcbOnboarding={saveKcbOnboarding} busy={busy} print={print} help={help}
-    canCreate={canCreate} tenantMobileNav={tenantMobileNav} tenantOnly={tenantOnly} locale={locale} contexts={portalContexts} />;
+    canCreate={canCreate} tenantMobileNav={tenantMobileNav} tenantOnly={tenantOnly} locale={locale} contexts={portalContexts} simpleOwner={simpleOwner} />;
   const openAlert = item => {
     if (item.accountReset) {
       go({ view: 'accounts', target: item.target });
@@ -500,7 +506,7 @@ function Workspace({ account, signOut, sessionEnded }) {
     <main className={'pilot-layout' + (bottomNav ? ' pilot-layout--bottom-nav' : '') + (tenantOnly ? ' pilot-layout--tenant-only' : '')} id="pilot-main">
       <WorkspaceNavigation view={staffRoute.view} workspace={workspace} canCreate={canCreate} navigate={navigateWorkspace}
         busy={busy} tenantMobileNav={tenantMobileNav} tenantOnly={tenantOnly} moreOpen={dialog?.kind === 'navigation'}
-        openMore={() => setDialog({ kind: 'navigation' })} closeMore={closeDialog} />
+        openMore={() => setDialog({ kind: 'navigation' })} closeMore={closeDialog} simpleOwner={simpleOwner} />
       <div className="pilot-main stack" tabIndex={-1} ref={mainContent}>
         {!online && <p className="pilot-info" role="status">You’re offline. Displayed records may be out of date. Reconnect before sending changes.</p>}
         {error && <div className="pilot-alert" role="alert" tabIndex={-1} ref={errorPanel}><Icon name="alert" /><div><strong>{error.message}</strong>
@@ -525,9 +531,10 @@ function Workspace({ account, signOut, sessionEnded }) {
             })}>Accept invitation</Button>
         </Panel>}
         {account && route.view === 'properties' && page.value && <>
-          {!tour && (learning.value || savedProgress.length > 0) && !intro?.completed && (!intro?.snoozedUntil || Date.parse(intro.snoozedUntil) <= Date.now()) &&
+          {!simpleOwner && !tour && (learning.value || savedProgress.length > 0) && !intro?.completed && (!intro?.snoozedUntil || Date.parse(intro.snoozedUntil) <= Date.now()) &&
             <GettingStarted start={orientationDialog} postpone={() => saveLearning(orientation, 'postpone', intro?.position ?? 0)} status={intro} />}
-          <PropertyList properties={page.value} open={openProperty} add={canCreate ? () => go({ view: 'add' }) : null}
+          <PropertyList properties={page.value} simpleOwner={simpleOwner} open={id => simpleOwner && operationalProperties(workspace, 'units').some(prop => prop.id === id)
+            ? go({ view: 'units', scope: id }) : openProperty(id)} add={canCreate ? () => go({ view: 'add' }) : null}
             extra={extraProperties} openOperations={id => go({ view: 'units', scope: id })} />
         </>}
         {account && (route.view === 'add' && canCreate || route.view === 'edit' && page.value) &&
@@ -550,15 +557,24 @@ function Workspace({ account, signOut, sessionEnded }) {
         </section>}
         {page.value && route.view === 'queue' && <UnifiedQueue books={page.value} tasks={workspace?.tasks ?? []} properties={[...queueProperties.values()]}
           filters={route} change={changeFilters} open={openTask} refresh={refresh} />}
-        {staffRoute.view === 'today' && workspace?.staff && !tour && (learning.value || savedProgress.length > 0) &&
+        {staffRoute.view === 'today' && workspace?.staff && !simpleOwner && !tour && (learning.value || savedProgress.length > 0) &&
           !intro?.completed && (!intro?.snoozedUntil || Date.parse(intro.snoozedUntil) <= Date.now()) &&
           <GettingStarted start={orientationDialog} postpone={() => saveLearning(orientation, 'postpone', intro?.position ?? 0)} status={intro} />}
         {staffRoute.view === 'today' && workspace?.staff && canCreate && workspace.properties.length === 0 && !tour &&
           <Panel title="Register your first property"
             subtitle="Property settings and tenant access are available after you save a property."
             action={<Button tone="primary" icon="plus" onClick={() => navigateWorkspace('add')}>Add property</Button>} />}
+        {simpleEligible && ['today', 'rent'].includes(staffRoute.view) && <div className="inline">
+          <Button tone="ghost" disabled={busy} onClick={() => {
+            const next = !simpleOwner;
+            if (staffRoute.view === 'rent') go({ view: 'today', scope: staffRoute.scope });
+            setSimplePreference(next);
+            try { localStorage.setItem('houzey.simple-owner.' + account.id, next ? '1' : '0'); } catch { /* optional display preference */ }
+          }}>{simpleOwner ? 'Return to existing workspace' : 'Try simpler owner view'}</Button>
+          {simpleOwner && <small className="muted">Pilot view. Finance setup is unchanged.</small>}
+        </div>}
         {isPortfolio && page.value && !(portalOnly && staffRoute.view === 'today') && <PortfolioPage view={staffRoute.view} model={page.value} scope={staffRoute.scope} owner={staffRoute.owner}
-          change={changeFilters} go={go} openBook={openBook} workspace={workspace} openTask={openTask} print={print}>
+          change={changeFilters} go={go} openBook={openBook} workspace={workspace} openTask={openTask} print={print} simpleOwner={simpleOwner} canCreate={canCreate}>
           {['payments', 'owner-finance'].includes(staffRoute.view) && operationPage}
         </PortfolioPage>}
         {workspace && operationalViews.includes(staffRoute.view) && operationPage}

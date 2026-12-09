@@ -1,6 +1,9 @@
+import { ContinuousFinanceGate } from './ContinuousFinancePanel.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, TabBar, Tag } from '../../components.jsx';
 import { DueBucketBar } from '../../ui/DueBucketBar.jsx';
+import { SimpleOwnerHome, SimpleRentRegister } from './SimpleOwner.jsx';
+import { SimplePaymentSteps } from './SimpleOperations.jsx';
 import { dayLabel, kes, periodLabel, stageName } from '../../lib/format.mjs';
 import { downloadCSV } from '../../lib/download.mjs';
 import { Field, MoneyMetrics, Panel, PropertyPicker, Table } from './forms.jsx';
@@ -10,6 +13,7 @@ import { CalendarHeatmap, ChartActionBar, ChartDataTable, GroupedBarChart, Progr
 
 const headings = {
   today: ['Today', 'Your property portfolio and work that needs attention.'],
+  rent: ['Rent', 'See rent charged, verified payments and unpaid amounts.'],
   billing: ['Billing', 'Review rent rolls, issue bills, and find issued documents.'],
   payments: ['Payments', 'Review payment evidence and account movements.'],
   reconciliation: ['Reconciliation', 'Read account balances and open the related book to review its evidence.'],
@@ -287,7 +291,7 @@ function Statements({ model, openBook }) {
   </Panel>;
 }
 
-export function PortfolioPage({ view, model, scope, owner, change, go, openBook, workspace, openTask, print, children }) {
+export function PortfolioPage({ view, model, scope, owner, change, go, openBook, workspace, openTask, print, children, simpleOwner, canCreate }) {
   const [title, intro] = headings[view];
   const target = new URLSearchParams(window.location.search).get('target');
   const today = view === 'today';
@@ -307,6 +311,31 @@ export function PortfolioPage({ view, model, scope, owner, change, go, openBook,
     ['Repairs', 'Repairs'], ['Checklists', 'Field checks'], ['Meter readings', 'Meter readings'],
     ['Payment enquiries', 'Payment enquiries'], ['Bill disputes', 'Bill disputes'], ['Expenses', 'Expense reviews'],
   ].map(([group, label]) => ({ group, label, rows: queue.filter(row => row.group === group) })).filter(row => row.rows.length);
+  if (simpleOwner && view === 'owner-finance') return <div className="stack simple-owner">
+    <header className="pilot-book-head"><div><h1>Expenses</h1><p>Record spending, review requests and check payment evidence.</p></div></header>
+    <PortfolioFilters model={model} scope={scope} owner={owner} change={change} />
+    {owner && !scope ? <p className="pilot-info">Choose a property before recording expenses for this owner.</p> : children}
+    <details className="card card-pad pilot-disclosure"><summary>Financial statements and protected funds</summary>
+      <MoneyMetrics values={[[ 'Available', totals.available], ['Protected cash', totals.protected], ['Repairs paid', totals.repairs]]} />
+      <Statements model={model} openBook={openBook}/></details>
+  </div>;
+  if (simpleOwner && view === 'payments') return <div className="stack simple-owner">
+    <header className="pilot-book-head"><div><h1>Payment review</h1><p>Confirm real incoming transactions before updating rent.</p></div></header>
+    <PortfolioFilters model={model} scope={scope} owner={owner} change={change} />
+    <SimplePaymentSteps model={model} openBook={openBook} go={go} scope={scope} owner={owner}/>
+    {owner && !scope ? <p className="pilot-info">Choose a property before recording evidence for this owner.</p> : children}
+    <details className="card card-pad pilot-disclosure"><summary>Advanced payment records</summary>
+      <Books model={model} title="Import and review statements" openBook={openBook} section="reconciliation" />
+      <Button onClick={() => go({view:'deposits',scope,period:model.period,owner})}>Deposits and credits</Button>
+      <Button onClick={() => go({view:'reconciliation',scope,period:model.period,owner})}>Reconciliation</Button>
+    </details>
+  </div>;
+  if (view === 'rent' || today && simpleOwner) return <div className="stack">
+    <header className="pilot-book-head"><div><h1>{view === 'rent' ? 'Rent collection' : 'Your properties at a glance'}</h1><p>{view === 'rent' ? 'See who has paid and what remains unpaid.' : 'Your houses, your tenants, your money.'}</p></div></header>
+    <PortfolioFilters model={model} scope={scope} owner={owner} change={change} />
+    {view === 'rent' ? <SimpleRentRegister key={JSON.stringify([scope, owner, model.period])} model={model} scope={scope} owner={owner} go={go} openBook={openBook} workspace={workspace} initialHouse={target}/>
+      : <SimpleOwnerHome model={model} scope={scope} owner={owner} go={go} workspace={workspace} openTask={openTask} canCreate={canCreate}/>}
+  </div>;
   return <div className="stack">
     <header className="pilot-book-head"><div><h1>{title}</h1><p>{intro}</p></div>
       {today && <Button icon="right" tone="primary" onClick={() => go({ view: 'queue', scope, period: model.period })}>Work queue</Button>}</header>
@@ -378,7 +407,7 @@ export function PortfolioPage({ view, model, scope, owner, change, go, openBook,
       <Books model={model} title="Import and review statements" openBook={openBook} section="reconciliation" /></>}
     {view === 'owner-finance' && <><MoneyMetrics values={[[ 'Available', totals.available], ['Protected cash', totals.protected], ['Repairs paid', totals.repairs]]} />
       <Statements model={model} openBook={openBook} /></>}
-    {view === 'reports' && <Reports model={model} change={change} openBook={openBook} go={go} print={print} target={target} />}
+    {view === 'reports' && <ContinuousFinanceGate property={scope} period={model.period} staff view="report" onHouse={id=>go({view:'units',scope,target:id})}><Reports model={model} change={change} openBook={openBook} go={go} print={print} target={target} /></ContinuousFinanceGate>}
     {children}
   </div>;
 }

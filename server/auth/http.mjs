@@ -251,7 +251,7 @@ export async function phoneFetch(request, db, serveAssets, context = {}) {
       return result(await updateOperations(db, kcb[1], actor.id, kcbOnboardingAction,
         { version, membership: 'owner', input: { channelId, mode } }, key, { actor }));
     }
-    return await applicationFetch(request, db, serveAssets, { identity: actor, phone: true, pushEnabled });
+    return await applicationFetch(request, db, serveAssets, { identity: actor, phone: true, pushEnabled, continuous: context.continuous ?? null });
   } catch (error) {
     if (error instanceof PilotError) return result({ error: error.message }, error.status);
     const reference = crypto.randomUUID();

@@ -8,6 +8,7 @@ import { readCSVFile } from '../books/files.mjs';
 import { structuredReferenceForUnit } from '../../../shared/collection-reference.mjs';
 import { Amount, CommandForm, Field, Note, Panel, Reveal, Select, Status, Table, unitOptions } from './forms.jsx';
 import { CollectionReferenceOverride } from './collections.jsx';
+import './simple-owner.css';
 
 export function UnitFields({ unit }) {
   return <>
@@ -34,21 +35,48 @@ function UnitForm({ unit, send, busy }) {
   </CommandForm>;
 }
 
-export function Units({ model, send, busy, go, openBook, target }) {
+export function Units({ model, send, busy, go, openBook, target, simpleOwner }) {
+  const [house, setHouse] = useState(target ?? null);
+  const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState(() => {
     const selected = model.units.find(row => row.id === target);
     return selected ? unitName(selected) : '';
   });
   useEffect(() => {
     const selected = model.units.find(row => row.id === target);
-    if (selected) setQuery(unitName(selected));
-  }, [target, model.units]);
+    if (selected) { setQuery(unitName(selected)); setHouse(selected.id); }
+  }, [target, model.id]);
   const edit = ['operator', 'manager'].includes(model.role);
   const date = todayInKenya();
   const leased = new Map(model.tenancies.filter(row => row.terms.some(term => covers(term, date))).map(row => [row.unit, row]));
   const shown = model.units.filter(row => unitName(row).toLowerCase().includes(query.toLowerCase().trim()));
+  const active = shown.find(row => row.id === house);
+  const activeLease = active && leased.get(active.id);
   return <div className="stack">
-    <Panel title="Units" action={<div className="inline">
+    {simpleOwner && <section className="simple-section simple-owner"><h1>Houses</h1>
+      <p className="muted">Current occupancy. Choose a house to see its details.</p>
+      {edit && <Button tone="primary" icon="plus" onClick={() => setAdding(v => !v)}>{adding ? 'Close add house' : 'Add house'}</Button>}
+      {adding && edit && <UnitForm send={send} busy={busy}/>}
+      <div className="simple-house-grid">{model.units.map(unit => {
+        const status = unitOccupancy(unit, leased.has(unit.id), date);
+        return <button type="button" key={unit.id} aria-pressed={house === unit.id} className={'simple-house occupancy-' + status}
+          onClick={() => {setHouse(unit.id); setQuery(unitName(unit));}}><strong>{unit.code}</strong><small>{[unit.block,unit.floor].filter(Boolean).join(' / ')}</small><span>{status === 'unknown' ? 'Check occupancy' : status === 'occupied' ? 'Occupied' : 'Vacant'}</span></button>;
+      })}</div>
+      {!model.units.length && <p>No houses yet. Add a house to start.</p>}
+      {active && <div className="simple-section"><h2>{unitName(active)}</h2><p>{activeLease ? activeLease.name : 'No active tenancy recorded'}</p>
+        <p>{active.rent == null ? 'Usual rent not recorded' : 'Usual rent ' + kes(active.rent)}</p>
+        {activeLease ? <Button icon="users" onClick={() => go({view:'tenants',scope:model.id,membership:model.membership,target:activeLease.id})}>View tenant</Button>
+          : unitOccupancy(active, false, date) === 'vacant' && walkRoles.includes(model.role) && <Button icon="users" onClick={() => go({view:'tenants',scope:model.id,membership:model.membership,target:'new-tenancy',tab:'house:' + active.id})}>Add tenant</Button>}
+        <div className="inline">
+          {['operator','finance'].includes(model.role)&&<Button icon="wallet" onClick={()=>go({view:'rent',scope:model.id,target:active.id})}>View house rent</Button>}
+          {walkRoles.includes(model.role)&&<Button icon="wrench" onClick={()=>go({view:'repairs',scope:model.id,membership:model.membership,target:'new-repair'})}>Report repair</Button>}
+          {walkRoles.includes(model.role)&&<Button icon="message" onClick={()=>go({view:'messages',scope:model.id,membership:model.membership})}>Open messages</Button>}
+        </div>
+        <Button tone="ghost" onClick={() => {setHouse(null);setQuery('');}}>Show all houses</Button>
+      </div>}
+      {model.role === 'operator' && <Button tone="ghost" onClick={() => go({view:'property',id:model.id})}>Property setup and finance history</Button>}
+    </section>}
+    <Panel title={simpleOwner ? 'House details' : 'Units'} action={<div className="inline">
       {walkRoles.includes(model.role) && <Button icon="checklist" onClick={() => go({ view: 'census', scope: model.id })}>Check units</Button>}
       <Button tone="ghost" icon="users" onClick={() => go({ view: 'tenants', scope: model.id })}>Tenancies</Button>
     </div>}>
@@ -71,7 +99,7 @@ export function Units({ model, send, busy, go, openBook, target }) {
             {!edit && !unit.census && 'â€”'}
           </div>];
         })} />
-      {edit && <Reveal label="Add a unit"><UnitForm send={send} busy={busy} /></Reveal>}
+      {edit && !simpleOwner && <Reveal label="Add a unit"><UnitForm send={send} busy={busy} /></Reveal>}
     </Panel>
     {edit && <Panel title="Import units and tenancies" subtitle="Use verified source IDs to link the register with issued books.">
       {model.filed && <div className="inline">
@@ -178,11 +206,11 @@ function TenancyCard({ lease, model, send, busy, target }) {
   </details>;
 }
 
-function NewTenancyForm({ model, send, busy }) {
+function NewTenancyForm({ model, send, busy, initialUnit }) {
   const channels = model.collection?.channels?.filter(row => row.active) ?? [];
   const canChooseChannel = ['operator', 'finance'].includes(model.role);
   const initialChannel = channels.find(row => row.primary)?.id ?? channels[0]?.id ?? '';
-  const [unitId, setUnitId] = useState('');
+  const [unitId, setUnitId] = useState(() => model.units.some(row => row.id === initialUnit) ? initialUnit : '');
   const [channelId, setChannelId] = useState(initialChannel);
   const unit = model.units.find(row => row.id === unitId);
   const channel = channels.find(row => row.id === channelId);
@@ -209,7 +237,7 @@ function NewTenancyForm({ model, send, busy }) {
   </CommandForm>;
 }
 
-export function Tenancies({ model, send, busy, target, go }) {
+export function Tenancies({ model, send, busy, target, go, initialUnit }) {
   const [query, setQuery] = useState('');
   const [onlyActive, setOnlyActive] = useState(false);
   const shown = model.tenancies.filter(lease => (!onlyActive || lease.terms.some(term => covers(term, todayInKenya()))) &&
@@ -217,7 +245,7 @@ export function Tenancies({ model, send, busy, target, go }) {
       .some(text => text.toLowerCase().includes(query.toLowerCase().trim())));
   return <Panel title="Tenancy register" subtitle="Lease dates, collection references and move-out decisions." action={<Button icon="buildings" onClick={() => go({ view: 'units', scope: model.id })}>Units</Button>}>
     {walkRoles.includes(model.role) && <Reveal label="Add a tenancy" id="new-tenancy">
-      {model.units.length ? <NewTenancyForm model={model} send={send} busy={busy} /> : <p>Add a unit before recording its tenancy.</p>}
+      {model.units.length ? <NewTenancyForm key={initialUnit ?? 'new'} model={model} send={send} busy={busy} initialUnit={initialUnit} /> : <p>Add a unit before recording its tenancy.</p>}
     </Reveal>}
     <div className="ops-filters"><Field label="Find a tenant, unit or reference" value={query} onChange={event => setQuery(event.target.value)} required={false} type="search" />
       <label className="pilot-check"><input type="checkbox" checked={onlyActive} onChange={event => setOnlyActive(event.target.checked)} />Active tenancies only</label></div>

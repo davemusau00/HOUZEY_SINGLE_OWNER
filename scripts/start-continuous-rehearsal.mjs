@@ -1,0 +1,37 @@
+// Deliberately separate launcher for the actual HOUZEY app on an isolated, already-reviewed restored copy.
+// No production public origin, no push transport, no automatic live cutover. Existing phone auth is retained.
+import { createServer } from 'node:http';
+import { lstatSync,realpathSync } from 'node:fs';
+import { serveAssets } from '../dist/server/index.js';
+import { nodeHandler,nodeOptions } from '../server/node.mjs';
+import { openLocalDatabase } from '../server/db/sqlite.mjs';
+import { phoneFetch } from '../server/auth/http.mjs';
+import { readJSON } from '../server/http.mjs';
+import { propertyContext } from '../server/operations/access.mjs';
+import { destinationForDate } from '../server/operations/collections.mjs';
+import { previewRecurringRent } from '../server/operations/continuous-rent-plan.mjs';
+import { statement } from '../server/books/inputs.mjs';
+import { LegacyFreeze,assertFrozenAuthority } from '../server/continuous/legacy-freeze.mjs';
+import { ContinuousRepository } from '../server/continuous/repository.mjs';
+import { createContinuousApplication } from '../server/continuous/application-bridge.mjs';
+import { createRuntimePorts } from '../server/continuous/runtime-ports.mjs';
+import { createRehearsalGateway } from '../server/continuous/rehearsal-gateway.mjs';
+import { createBillingScheduler } from '../server/continuous/scheduler.mjs';
+import {createPortalNoticeDispatcher} from '../server/continuous/portal-notice-dispatcher.mjs';
+import {updateOperations} from '../server/operations/workspace.mjs';
+const [source,target,catalogue,systemActor,confirm,notices]=process.argv.slice(2);
+const valid=(path,suffix)=>typeof path==='string'&&path.endsWith(suffix)&&lstatSync(path).isFile()&&lstatSync(path).nlink===1&&realpathSync(path).endsWith(suffix);
+if(notices!==undefined&&notices!=='--portal-notices'||confirm!=='--confirm-isolated-copy'||!valid(source,'.legacy-rehearsal.sqlite')||!valid(target,'.continuous-rehearsal.sqlite')||!catalogue||!systemActor||process.env.HOUZEY_PUBLIC_ORIGIN)throw Error('Usage: node scripts/start-continuous-rehearsal.mjs <frozen.legacy-rehearsal.sqlite> <staged.continuous-rehearsal.sqlite> <reviewed-catalogue.json> <authorised-scheduler-subject> --confirm-isolated-copy (loopback only)');
+if(realpathSync(source)===realpathSync(target))throw Error('Separate files required');
+const options=nodeOptions(8789),legacy=new LegacyFreeze(source),repository=new ContinuousRepository(target);
+const staged=repository.all('SELECT property FROM continuous_authority');if(!staged.length)throw Error('No staged authority');for(const row of staged)assertFrozenAuthority(legacy,repository,row.property);
+const db=openLocalDatabase(source);
+const ports=createRuntimePorts({db,repository,cataloguePath:catalogue,previewRecurringRent,destinationForDate,statement,systemActor});
+const continuous=createContinuousApplication({legacy,repository,operationsDb:db,propertyContext,ports,readJSON});
+const gateway=createRehearsalGateway({legacy,repository,operationsDb:db,propertyContext});
+const scheduler=createBillingScheduler({repository,serviceFor:async property=>{const ctx=await propertyContext(db,property,systemActor,false,null);return gateway.service(ports,ctx.member.id);},log:console.warn});
+const dispatcher=notices==='--portal-notices'?createPortalNoticeDispatcher({legacy,repository,db,propertyContext,updateOperations,actor:systemActor,log:console.warn}):null;
+const server=createServer(nodeHandler((request,context)=>phoneFetch(request,db,serveAssets,{...context,continuous}),options));
+server.on('close',async()=>{await scheduler.stop();await dispatcher?.stop();db.close();repository.close();legacy.close();});
+server.listen(options.port,'127.0.0.1',()=>{scheduler.start();dispatcher?.start();console.log('HOUZEY ISOLATED continuous rehearsal at http://127.0.0.1:'+options.port+'; no external notifications');});
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>server.close());

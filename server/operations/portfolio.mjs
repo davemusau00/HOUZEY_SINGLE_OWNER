@@ -7,6 +7,9 @@ import { project } from '../books/accounting.mjs';
 import { checklistView } from './checklists.mjs';
 import { meterView } from './meters.mjs';
 import { dueState } from '../../shared/due-intelligence.mjs';
+import { simpleRentProjection } from '../../shared/simple-rent.mjs';
+import { applicableTerms, billingReadings, calcBill } from './billing-policy.mjs';
+import { expectedRentOutlook } from '../../shared/simple-outlook.mjs';
 
 function previousMonths(period, count) {
   const [year, month] = period.split('-').map(Number);
@@ -42,7 +45,7 @@ export async function portfolio(db, subject, params) {
   const propertyId = params.get('property') || null;
   const legalOwner = params.get('owner') || null;
   const period = params.get('period') || filedPeriods[0] || periods[0];
-  const { cutoff } = periodDates(period);
+  const { start, cutoff, next } = periodDates(period);
   const asOf = cutoff < today ? cutoff : today;
   const scope = row => (!propertyId || (row.propertyId ?? row.id) === propertyId) &&
     (!legalOwner || (row.state?.config ?? row.config).owner === legalOwner);
@@ -50,6 +53,7 @@ export async function portfolio(db, subject, params) {
   const selected = visible.filter(row => row.state.config.period === period);
   const totals = { billed: 0, received: 0, collected: 0, due: 0, protected: 0, available: 0, repairs: 0,
     rent: 0, water: 0, deposits: 0, credit: 0, agencyFee: 0, overdue: 0, notOverdue: 0, bankFees: 0, nonRental: 0, unallocated: 0, disputed: 0, adjustments: 0 };
+  const simpleProofs = new Map();
   const receipts = [];
   const arrears = [];
   const occupancy = new Map();
@@ -67,6 +71,7 @@ export async function portfolio(db, subject, params) {
     const record = { property: config.property, owner: config.owner, propertyId: scope, bookId: id, period: config.period, stage };
     bookMonths.set(config.period, (bookMonths.get(config.period) ?? 0) + 1);
     const proof = proofFor(state);
+    simpleProofs.set(state, proof);
     if (proof) {
       const periodValue = months.get(config.period) ?? { period: config.period, billed: 0, received: 0, collected: 0, approved: 0 };
       periodValue.bookCount = bookMonths.get(config.period) ?? 0;
@@ -279,7 +284,25 @@ export async function portfolio(db, subject, params) {
   const choices = new Map(operational.map(ctx => [ctx.id, ctx.config.property]));
   for (const row of books) choices.set(row.propertyId, row.state.config.property);
   const owners = [...new Set([...operational.map(ctx => ctx.config.owner), ...books.map(row => row.state.config.owner)])].sort();
-  return { period, periods, asOf, owners, selectedOwner: legalOwner, selectedProperty: propertyId,
+  // Existing scoped book access is the authority. Do not publish new bill detail for properties outside the money-role projection.
+  const simplePropertyIds = [...new Set(operational.filter(ctx => scope(ctx) && moneyRoles.includes(ctx.member.role)).map(ctx => ctx.id))];
+  const simpleRent = simpleRentProjection({ period, selected, propertyIds: simplePropertyIds, proofFor: state => simpleProofs.get(state),
+    reviewFor: (id, bill) => {
+      const context = operational.find(ctx => ctx.id === id);
+      return (context?.data.disputes ?? []).some(row => row.status === 'open' && row.bill === bill.id) ||
+        (context?.data.enquiries ?? []).some(row => row.status === 'new' && row.tenancy === bill.tenancy);
+    } });
+  // A property with only non-financial access is not part of the financial summary. Mark mixed access explicitly.
+  simpleRent.excludedPropertyCount = new Set([...operational.filter(scope).map(ctx => ctx.id), ...visible.map(row => row.propertyId)]
+    .filter(id => !simplePropertyIds.includes(id))).size;
+  // Lease-based planning is deliberately separate from issued charges and verified payments.
+  // Use the existing approved billing calculation (including proration and approved meter readings).
+  const simpleOutlook = await expectedRentOutlook(operational.filter(ctx => scope(ctx) && moneyRoles.includes(ctx.member.role)), {
+    start, next, applicableTerms, calculate: calcBill,
+    readingsFor: (ctx, policy) => billingReadings(db, ctx.id, start, policy),
+  });
+  simpleOutlook.excludedPropertyCount = simpleRent.excludedPropertyCount;
+  return { period, periods, asOf, owners, selectedOwner: legalOwner, selectedProperty: propertyId, simpleRent, simpleOutlook,
     properties: [...choices].map(([id, name]) => ({ id, name })), totals, receipts, arrears, outstanding,
     accounts, unallocated, corrections, adjustments, channels: [...channels.values()].sort((a, b) => b.amount - a.amount),
     occupancy: [...occupancy.values()], rentCollection, leaseExpiries, propertyBreakdown: [...propertyBreakdown.values()],

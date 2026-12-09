@@ -4,17 +4,25 @@ import { todayInKenya, unitName } from '../../../shared/operations.mjs';
 import { kes, dayLabel } from '../../lib/format.mjs';
 import { Amount, CommandForm, Field, Note, Panel, Reveal, Select, Status, Timeline, unitOptions } from './forms.jsx';
 import { EvidenceFiles } from './evidence.jsx';
+import { ExpenseOverview } from './SimpleOperations.jsx';
+import { QuickForm } from './QuickForm.jsx';
+import { mayApproveOwnExpense } from '../../../shared/expense-intent.mjs';
 
-export function Expenses({ model, send, busy, target }) {
+export function Expenses({ model, send, busy, target, simpleOwner, go }) {
   const decide = ['operator', 'finance'].includes(model.role);
+  const direct = simpleOwner && mayApproveOwnExpense(model.mode, model.role);
+  const [approveNow, setApproveNow] = useState(false);
   return <Panel title="Property expenses" subtitle="Review the expense before recording externally completed payment in the bank statement.">
-    <Reveal label="Add an expense" id="new-expense"><CommandForm label="Submit for approval" busy={busy} amounts={['amount']} run={input => send('expense-create', input)}>
+    {simpleOwner && <ExpenseOverview model={model} create={() => go({view:'owner-finance',scope:model.id,membership:model.membership,target:'new-expense'})}/>}
+    <QuickForm simpleOwner={simpleOwner} target={target} busy={busy} label="Add an expense" id="new-expense"><CommandForm label={approveNow && direct ? 'Record approved expense' : 'Submit for approval'} busy={busy} amounts={['amount']} run={async input => { const result = await send('expense-create', { ...input, approveNow: Boolean(direct && approveNow) }); if (result) setApproveNow(false); return result; }}>
+      {direct && <label className="simple-expense-option"><input type="checkbox" checked={approveNow} onChange={event => setApproveNow(event.target.checked)} /> <span>Approve this expense now<small>Only for an expense you have reviewed. This does not mark it as paid.</small></span></label>}
+      {direct && approveNow && <Note name="approvalNote" label="Approval and evidence note" /> }
       <Field name="title" label="Expense description" maxLength={120} />
       <div className="pilot-form-grid">
         <Amount label="Amount (KSh)" /><Field name="reference" label="Supplier invoice or evidence reference" maxLength={80} />
         <Select name="repair" label="Link a repair" required={false} placeholder="No repair" items={model.repairs.map(repair => [repair.id, repair.title])} />
       </div>
-    </CommandForm></Reveal>
+    </CommandForm></QuickForm>
     {[...model.expenses].reverse().map(row => {
       const posted = model.postedExpenses?.find(item => item.reference.toUpperCase() === row.reference && item.amount === row.amount && item.date >= (row.invoiceDate ?? row.at.slice(0, 10)));
       return <details className="pilot-disclosure ops-record" id={row.id} key={row.id} open={target === row.id || undefined}>

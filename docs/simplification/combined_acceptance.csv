@@ -1,0 +1,56 @@
+requirement,slice,status,evidence,next
+S03-01,02,source inspected,FINANCE_ADR_02.md,Review complete dependency map
+S03-02,02,spike tested,continuous-rent-proof.test.mjs,Production authority decision and migration design
+S03-03,02,spike tested,two-month late payment and restart tests,Production parity with reconciled receiving balances
+S04-01,03,implementation candidate,simple-outlook.mjs,Verify existing calcBill integration and incomplete states
+S04-02,03,implementation candidate,SimpleOwner.jsx and extra_edits.py,Verify tenancy preselection and permission scopes in browser
+S04-03,03,implementation candidate,SimpleOperations.jsx,Verify deep links and actual receipt issuance in existing workflow
+S04-04,03,pending,FINANCE_ADR_02.md,Durable recurrence and book-independent posting
+S05-01,04,implementation candidate,RepairOverview,Run full repair lifecycle on actual app
+S05-02,04,implementation candidate,ExpenseOverview,Verify approval and paid evidence remain distinct
+S06-01,04,implementation candidate,Messages and existing Broadcasts,Verify recipient preview and private delivery with test provider
+S08-01,all,pending,clone DNS blocker,Run baseline and full integrated browser and build verification
+S09-01,all,pending,not production ready,Migration rehearsal and owner pilot
+S03-04,completion,standalone tested,cutover-audit and inspect-simple-cutover,Run isolated actual inventory and independently compare migrated target
+S04-05,completion,standalone tested,continuous-rent-plan and occurrence-replay,Wire approved durable scheduler and transaction repository
+S06-02,completion,implementation candidate,SimpleInsights,Verify chart filter and source totals in real browser
+S06-03,completion,implementation candidate,Searchable campaign recipient selection,Verify preview and cap with scoped real fixture
+S07-01,completion,implementation candidate,portal target routing,Test tenant and caretaker links and locale
+S05-03,completion,implementation candidate,QuickForm,Verify direct forms and draft state with browser
+S03-05,05,isolated SQLite tested,continuous-repository.test.mjs,Actual restored source mapping and atomic authority cutover
+S04-06,05,isolated SQLite tested,durable jobs and recurrence service,Bind runtime scheduler and transactional register version guard
+S04-07,05,isolated SQLite tested,reviewed evidence and receipt posting,Bind real trusted evidence and production receipt policy
+S04-08,05,isolated SQLite tested,partial reversal and atomic rollback,Historical reversal mapping and protected refund workflow
+S06-04,05,implementation candidate,reminder-selection tests and final_edits.py,Actual browser handoff and server preview regression
+S05-04,06,standalone tested,expense-intent.test.mjs and next_edits.py,Integrated command and browser tests for direct owner approval without paid settlement
+S03-06,06,isolated SQLite tested,opening-manifest.mjs and continuous-read.test.mjs,Historical receipt replay and reversal migration plus full restored inventory
+S04-09,06,isolated SQLite tested,read-model.mjs and continuous-read.test.mjs,Bind authenticated runtime read projections with atomic scope and ledger authority
+S03-07,07,isolated SQLite tested,legacy-history.test.mjs,Run full original runtime inventory and reviewed account mapping on restored source
+S03-08,07,isolated SQLite tested,archive and global replay reservation,Transfer active reversal rights and unsupported liabilities before any authority switch
+S04-10,07,isolated SQLite tested,protected refund service and evidence transaction,Bind actual beneficiary review and approved bank evidence
+S04-11,07,isolated SQLite tested,scoped archived receipt summary,Keep original document route and verify authenticated role scopes
+S06-05,07,isolated SQLite tested,continuous-outbox.test.mjs,Bind existing scoped notification sink with stable idempotency and consent
+S03-09,08,isolated SQLite tested,continuous-cutover.test.mjs,Run full restored source and guard all actual runtime financial writes before production authority transition
+S03-10,08,isolated SQLite tested,continuous-legacy-reversal.test.mjs,Validate actual carried receipt mappings and unresolved split debit reversals
+S04-12,08,isolated SQLite tested,receiving-position.mjs,Complete bank movement coverage and combined shared-account reconciliation
+S04-13,08,isolated SQLite tested,verifyUnallocated and holdUnmatched,Historical suspense import split allocations and real evidence adapter remain pending
+S04-14,08,request contract tested,rehearsal-gateway.mjs,Bind actual authenticated propertyContext runtime and integrate authorised read surfaces
+M09-01,09-10,source integration candidate,integration_edits.py; upstream blob and anchor checks,"Full checkout, guarded apply, build and actual phone login"
+M09-02,09-10,fixture HTTP integration tested,continuous-integration.test.mjs,Actual app request dispatch and permission verification
+M09-03,09-10,implementation candidate,ContinuousFinancePanel.jsx; JSX parse,Actual browser owner and tenant read; remaining legacy views and translations
+M10-01,09-10,isolated scheduler tested,scheduler.mjs; two month loopback and restart,Production runtime scheduling and transaction boundaries
+M10-02,09-10,isolated command tested,preview fingerprint + confirm + evidence review,Original receiving evidence parser and policy acceptance
+M10-03,09-10,supported subset tested,legacy-suspense.mjs and integration tests,Actual legacy proof mapping; unsupported partial allocations and refunds
+M10-04,09-10,adapter contract tested,runtime-ports.mjs source hash + fixture parser,"Actual bank evidence review, cross-property physical account scope"
+M10-05,09-10,outstanding,Production gates documented in BASELINE_09_10.md,"Single financial authority, liabilities, all projections, real migration and release"
+M11-01,11-13,logic and fixture HTTP tested,simple-households.test.mjs; management report,Actual owner dashboard and house register UI; confirm vacancy policy
+M11-02,11-13,implementation candidate,ContinuousReports.jsx; register patch,"Actual house drilldown, filters, scope, lifecycle"
+M11-03,11-13,fixture HTTP and SQLite tested,continuous-integration.test.mjs repair settlement,Actual approved repair invoices and reviewed evidence; general expenses and reversals pending
+M12-01,11-13,implementation candidate,report gate; monthly current cohort and due-date bars,Browser drilldown; historical as-of and cash reports pending
+M12-02,11-13,fixture HTTP and CSV logic tested,current charge details; simple-export.test in simple-households.test.mjs,Actual tenant History and Statements; archived receipt print; current not historical
+M12-03,11-13,fixture writer and SQLite tested,continuous-portal-notice.test.mjs; continuous-integration.test.mjs,Actual existing writer/inbox/read and auth; no live push; financial campaigns pending
+M12-04,11-13,implementation candidate,partial report/tenant Kiswahili mapping,Complete localisation and actual field workflow test
+M13-01,11-13,implementation candidate,QuickForm and responsive CSS; JSX parse,Actual browser keyboard focus and device accessibility
+M13-02,11-13,source integration candidate,shared/help-content.mjs patch,"Actual Help index, route targets, context and translations"
+M13-03,11-13,package tests passed,153/153; TEST_RESULTS.txt,"Full local apply, build, original tests, e2e, security and staged diff"
+M14-01,11-13,not run,LOCAL_ACCEPTANCE.md and release_acceptance.csv,"Production authority, actual restore, devices/printing, client two cycles, approved release"

@@ -1,0 +1,71 @@
+﻿ID,Milestone,Priority,Scenario,Acceptance requirement,Local status,Evidence,Commit,Owner,Notes
+LOCAL-09-01,09,P0,Pinned checkout,Exact source/reconcile newer local work; original tests recorded,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-09-02,09,P0,Cumulative preflight,All source hashes and unique anchors pass; no collisions; diff reviewed,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-09-03,09,P0,Original application build,"Full original app and added tests, Worker and Node build/smoke, no import failures",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-09-04,09,P0,Default auth,"Existing phone login, invite, recovery, expiry, logout and session revoke",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-09-05,09,P0,Context privacy,Actual owner/tenant/caretaker/finance role scopes; membership changes reject stale access,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-09-06,09,P0,Default mode,Continuous adapter disabled and original operations function,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-09-07,09,P0,Rehearsal login,"Actual app through isolated launcher, correct scope and no public origin",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-09-08,09,P0,Authority,"One property writer, freeze all legacy financial paths, safe failure recovery",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-09-09,09,P0,Production readiness,Approve real single-authority data store and migration design; no fixture-ledger deployment,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-01,10,P0,New property bootstrap,Add property and initial tenancy without opening legacy book in approved final engine,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-02,10,P0,Recurring rent,"Durable automatic job, no screen visit or prior close, current and next period",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-03,10,P0,Policy and date,"Approved tenancy terms, Nairobi month boundary, move-in/out, proration, approved ref",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-04,10,P0,Concurrency,Retry/restart and simultaneous register mutation no duplicate/incorrect charge,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-05,10,P0,Historical migration,"Exact property/tenancy/charge/receipt/evidence identities, digests, due dates and totals",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-06,10,P0,Opening balances,"Protected deposits, credits, prior rent and utility balances carry accurately",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-07,10,P0,Historical suspense,Supported full/partial historical held credit and matching without duplicate cash; unresolved records blocked,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-08,10,P0,Historical reversals,All carried rights incl split debits; preserve old document and original period,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-09,10,P0,Other liabilities,"Non-rental, fees, pending refund/payout, utilities, unsupported opening records mapped or blocked",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-10,10,P0,Receiving identity,"Both approved KCB channels, physical shared-account identity, source parser and reference exactness",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-11,10,P0,Payment review,"Real reviewed evidence, independent reviewer, matching, preview and atomic confirmation",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-12,10,P0,Replay protection,Duplicate across channels/properties and legacy history; no second receipt,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-13,10,P0,Claims and unmatched,Tenant report not verified; wrong/ambiguous ref held; actual link back to report,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-14,10,P0,Corrective transactions,"Partial, excess, credit, deposit refund, reversal, wrong dates, stale preview, idempotency",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-15,10,P0,Bank reconciliation,"Transfers, fees, external debits, refunds, balances and evidence tied; unknown not reconciled",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-16,10,P0,Receipt continuity,New immutable official numbering and exact archive action; scope and reversals,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-10-17,10,P0,Two months integrated,Actual original runtime + reviewed source generates two consecutive months without mandatory close,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-01,11,P1,Owner Home,Current property and month; actionable metrics with source tie; 10 sec observed target,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-02,11,P1,Households,Paid/partial/unpaid/unknown distinct tenancy counts; zero vs incomplete,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-03,11,P1,House grid,Actual block/house labels; occupancy/repair/rent modes; vacancy policy approved,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-04,11,P1,House profile,"Select actual house, current and historic tenant, rent and repair links",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-05,11,P1,Add property/house,"Simple setup, batch preview/duplicates/leading zeros, no mandatory book for final engine",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-06,11,P1,Add tenant,"Move-in, rent, due date, deposit and optional debt, exact approved reference and invite",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-07,11,P1,Tenancy lifecycle,"Renewal, transfer, move-out, historical receipt and debt retention",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-08,11,P1,Payment UI,"Contextual evidence review, no accidental posting, 30 sec clean-path target",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-09,11,P1,Repairs,"Report, assign, priority, timeline and completion; permissions and evidence",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-10,11,P1,Expenses,Record/approve per role; no self-approval for caretaker/agency; actual payment separate,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-11,11,P0,Paid repair subset,"Actual approved post-cutover invoice, exact repair debit, independent review, no duplicate",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-11-12,11,P0,All paid expenses,"General operating costs, partial settlement, supplier evidence, corrections and spend requests; no fake total",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-01,12,P1,Cohort charts,Current period grouping labelled; missing months unknown; chart drilldown matches rows,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-02,12,P0,Historical statements,Historical as-of reconstruction or explicit approved archived statement; no present-as-past,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-03,12,P1,Due and collection bars,"Original due dates, independent payment progress, dispute/claim/unknown states",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-04,12,P1,Cash and expense reports,"Cash received vs applied, paid expenses, net operating cash label; no profit claim",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-05,12,P1,Multi-property rollup,Authoritative same-basis scoped aggregate; no mixed old/new totals,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-06,12,P1,Tenant Rent,"Exact approved PayBill and reference, current balance, due date, report payment/repair",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-07,12,P1,Tenant History,"Scoped current and archived receipts, no evidence leak, corrections; original printing",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-08,12,P1,Tenant Statements,Current statement CSV basis/as-of; approved historical statement distinct,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-09,12,P1,Caretaker,"Assigned houses/repairs, reading/checklist, expense request; no financial data leak",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-10,12,P1,Field drafts,"Offline scoped draft, reconnect version review, revocation and signout cleanup",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-11,12,P1,Portal financial events,Actual existing inbox receives once; revocation and read markers; no stale balance copy,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-12,12,P1,Group reminders,"Continuous eligible rent selection/preview/recheck, per-recipient privacy, no legacy mismatch",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-13,12,P1,Provider delivery,Actual configured push consent and subscription; separate acceptance/read; manual mode until approved,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-12-14,12,P1,Localization,Complete English/Kiswahili labels and account preference; message language separate,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-13-01,13,P1,Shared navigation,"One primary shell, mobile More, context header, no redundant property/language picker",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-13-02,13,P1,QuickForm,"Focus, hidden values preserved, busy guard, actual draft/navigation protection",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-13-03,13,P1,Accessible controls,"Keyboard, screen reader, 44px targets, contrast, zoom, status text; no colour-only meaning",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-13-04,13,P1,Responsive browsers,Actual Chromium/Edge/Firefox/WebKit at 320–1440px; no overflow; capture screenshots,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-13-05,13,P1,Help catalogue,New simple guides and target/search; contextual links; old advanced docs retained,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-13-06,13,P1,Loading/errors,"Unknown not zero; retry, offline, stale scope, safe cache and session expiry",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-13-07,13,P1,Performance,"Actual affordable phone cold load, bundle/slow network, paginated reads",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-13-08,13,P1,Security regression,"Auth, roles, audit, replay, uploads, dependencies and no customer data committed",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-13-09,13,P1,Documentation,"Original 83-scenario spec reconciled if available, old evidence retained, current checklist",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-13-10,13,P0,Staged Git review,Only intended files; staged diff check; no secret/DB; no deploy or merge,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-14-01,14,Gate,Actual restored DB,"Encrypted isolated restore, migration source parity, all unsupported data resolved or explicitly held",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-14-02,14,Gate,Rollback,Verified backup and safe compatible forward-fix/rollback; cannot reactivate old writer,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-14-03,14,Gate,Physical devices,"Real low-cost Android/iOS where supported, PWA, offline and access cleanup",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-14-04,14,Gate,Physical printing,A4 and 80mm immutable bill/receipt copies and reprint verification,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-14-05,14,Gate,Observed tasks,"Owner/caretaker/tenant complete agreed everyday tasks independently; record time, errors and help",Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-14-06,14,Gate,Provider verification,Live bank/SMS not required for manual pilot unless agreed; no provider status invented,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-14-07,14,Gate,Two operating cycles,Real operating cycles and financial consistency accepted by owner,Not run locally,,,,Reconstructed release checklist; not original 83 IDs
+LOCAL-14-08,14,Gate,Deployment approval,"Explicit approval, actual release SHA, health, migration and rollback evidence",Not run locally,,,,Reconstructed release checklist; not original 83 IDs

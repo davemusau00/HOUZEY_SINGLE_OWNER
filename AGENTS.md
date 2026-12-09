@@ -9,6 +9,9 @@
 
 **Release gate:** `docs/ACCEPTANCE_TESTS.md`.
 
+### 0. Product reset (simple owner pilot)
+The 6 December 2026 HOUZEY Simplification Specification takes precedence for everyday owner UX and delivery order. See `docs/simplification/COMBINED_02_04.md` and `docs/simplification/SLICE_01.md` for current implementation and `docs/simplification/FINANCE_DEPENDENCY.md` for the blocking financial ADR. Preserve the full original specification, safety rules and acceptance evidence below. No routine book opening/closing should be required in the final simple experience; until a tested and approved financial architecture removes that dependency, the pilot is opt-in and must disclose existing setup requirements. Never manufacture reconciliation or auto-approve a financial close. See `docs/simplification/WORKING_BASELINE.md` for cumulative development and the isolated persistent continuous repository. Do not bind its rehearsal ports to production until single-authority migration and evidence gates pass. Work in small vertical slices and verify real workflows before enabling by default.
+
 ### 1. Mission and boundaries
 Build a real, persistent, mobile-first rental operating system that replaces fragmented notebooks, handwritten receipts, door-to-door payment checks and dependence on one person's bank-alert phone. Support multiple properties, family operators, caretakers and tenants, two KCB PayBill channels, manual payment reconciliation, operational checklists, expense requests, notifications and printing. Deliver the smallest coherent production product that can run two real monthly closes independently. Do not build public SaaS signup, subscription billing, agency commissions, automated owner payouts or a public marketplace in v1. Keep workspace scoping and provider interfaces extensible, without adding speculative services.
 
@@ -38,3 +41,12 @@ For every pull request, state requirement IDs, changed behavior, schema changes 
 A. Baseline audit and design system consolidation. B. Auth, property census and verified opening balances. C. Manual finance and receipt printing. D. Dual KCB channel integration (bank onboarding begins immediately). E. Field/caretaker and tenant portal. F. Alerts, operations, reporting, PWA and hardening (PWA foundation and notification outbox start early). G. Migration rehearsal, hardware and live bank testing, sign-off and two real closes. Each phase must leave a runnable product, not disconnected UI shells.
 
 Read the full specification before implementing; follow acceptance tests and report actual completion status.
+
+### Simplification baseline 06
+Read `docs/simplification/BASELINE_06.md`. Owner-managed operator direct expense approval uses the existing self-approval policy; payment settlement still needs evidence. Continuous read models and import manifests remain rehearsal-only.
+
+### Milestones 09–10
+Read `docs/simplification/BASELINE_09_10.md`. The isolated Node rehearsal launcher connects the existing authentication and application dispatcher to the new financial routes. Never enable for production; follow the cutover and integrated test gates.
+
+### Milestones 11–13
+Read `docs/simplification/BASELINE_11_13.md` and `docs/simplification/LOCAL_ACCEPTANCE.md`. Current reports are not historical as-of statements. No mixed legacy/continuous totals or production activation. Run the complete integrated checks and retain evidence before changing the default.

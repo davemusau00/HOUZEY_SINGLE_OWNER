@@ -1,5 +1,37 @@
 export const guides = [
   {
+    id:'simple-owner-home', version:1, target:'simple-owner-home', title:'Understand your rent at a glance',
+    summary:'Simple owner view and the isolated continuous-finance rehearsal.', who:'Owner or authorised finance operator.',
+    prepare:'Choose the right property and billing month. Enable the simple owner view only if approved for your test account.',
+    steps:['Open Home, select one property and check whether rent is issued.', 'Open Rent to find a house or tenant. Paid, part paid and unpaid refer to verified rent allocations; unknown means billing is incomplete.', 'Choose a house to inspect its profile, repairs and rent. An older billing month shows the currently known position, not a past month-end statement.'],
+    saved:'No financial change occurs when you filter or view reports.', evidence:'The rent register and current position CSV retain original charge IDs and due dates.',
+    check:'Do not interpret an unavailable amount as zero. Continuous finance is an isolated rehearsal until migration and release approval.', keywords:'simple home rent house household overdue charts unknown owner',
+  },
+  {
+    id:'simple-review-payment', version:1, target:'simple-review-payment', title:'Review a rent payment in simple mode',
+    summary:'Match actual receiving evidence and confirm its allocation.', who:'Authorised operator and separate finance reviewer, in continuous rehearsal.',
+    prepare:'A reviewed original bank or PayBill source, its catalogue ID and an approved exact account reference.',
+    steps:['Open Rent and choose the correct property. Import the reviewed source ID and load payments needing review.', 'With a separate authorised reviewer, inspect the suggested tenant and allocation. A missing or ambiguous reference must stay unmatched.', 'Confirm only after reviewing the actual evidence. If the position changes, refresh and review again. A payment report alone is not a receipt.'],
+    saved:'Verified movement, allocation, receipt summary and audit event in the isolated repository.', evidence:'Review queue, current position and archived original receipts.',
+    check:'No live bank transfer is made. Rehearsal receipt IDs are not approved production receipts.', keywords:'simple payment verification paybill reference receipt evidence unmatched',
+  },
+  {
+    id:'simple-review-expense', version:1, target:'simple-review-payment', title:'Record an expense and confirm its evidence',
+    summary:'Keep approved spending separate from paid expenses.', who:'Authorised owner or finance reviewer.',
+    prepare:'Invoice reference, amount, property, linked repair and actual outgoing evidence.',
+    steps:['Open Expenses. Record the description, amount and reference. Approve now only when the existing owner-operated policy allows it.', 'Approval is not a payment. In the isolated Rent review queue, import a reviewed outgoing repair debit and choose the exact approved invoice match.', 'A separate reviewer confirms the debit. Other costs, historical invoices and partial matches need additional review.'],
+    saved:'Expense approval and, where supported, an immutable repair settlement in rehearsal.', evidence:'Verified repair debits in Reports and the derived receiving position.',
+    check:'This is not total business spending or profit; bank reconciliation remains separate.', keywords:'expenses repair invoice approve paid evidence simple owner',
+  },
+  {
+    id:'simple-tenant-account', version:1, target:'simple-tenant-account', title:'Check your rent, receipts and account',
+    summary:'Your own balance, approved payment instructions and support.', who:'Tenant with an authorised tenancy membership.',
+    prepare:'Select the correct tenancy. Use approved payment instructions only.',
+    steps:['Open Rent to see your current verified position and the original due date. Copy the exact PayBill and account number.', 'Use History for receipt summaries and original archived receipt actions. Statements in continuous rehearsal shows current obligations, not a certified historical statement.', 'Use Report a payment or Request a repair to contact the property team. A report does not reduce the verified balance until payment is verified.'],
+    saved:'Viewing and exporting does not change financial records.', evidence:'Current position CSV and scoped receipt history.',
+    check:'Never share a PIN. Confirm where to pay if payment instructions are unavailable.', keywords:'tenant simple rent history statements notices paybill repair help',
+  },
+  {
     id: 'set-up-book', version: 5, target: 'property-setup', title: 'Set up a property and its first book',
     summary: 'Save a property, then open its first reporting month.',
     who: 'Owner-operator or agency book operator.',

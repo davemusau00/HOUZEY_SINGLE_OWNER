@@ -4,10 +4,10 @@ import { dayLabel, kes, operatorName, periodLabel, stageName } from '../lib/form
 import { EvidenceLink, Field } from './books/BookForms.jsx';
 import { minor } from './books/files.mjs';
 
-export function PropertyList({ properties, open, add, extra = [], openOperations }) {
+export function PropertyList({ properties, open, add, extra = [], openOperations, simpleOwner }) {
   return <div className="stack">
     <header className="pilot-book-head">
-      <div><h1>Properties</h1><p>Open a property to see its unit register and reporting books.</p></div>
+      <div><h1>Properties</h1><p>{simpleOwner ? 'Choose a property to see its houses and tenants.' : 'Open a property to see its unit register and reporting books.'}</p></div>
       {add && <Button tone="primary" icon="plus" onClick={add}>Add property</Button>}
     </header>
     {(properties.length || extra.length) ? <div className="property-grid">
@@ -15,8 +15,8 @@ export function PropertyList({ properties, open, add, extra = [], openOperations
         <div className="property-link-top"><span className="pilot-book-icon"><Icon name="buildings" size={18} /></span>
           <Tag tone={property.role === 'owner' ? 'green' : 'blue'} dot={false}>{operatorName(property.config.mode)}</Tag></div>
         <div><h2>{property.config.property}</h2><p>{property.config.propertyCode} · {property.config.operator}</p></div>
-        <div className="property-link-bottom"><span>{property.latestPeriod ? periodLabel(property.latestPeriod) : 'Ready for first book'}</span>
-          <span>{property.bookCount} {property.bookCount === 1 ? 'book' : 'books'}</span><Icon name="chevronRight" size={16} /></div>
+        <div className="property-link-bottom"><span>{simpleOwner ? 'View property' : property.latestPeriod ? periodLabel(property.latestPeriod) : 'Ready for first book'}</span>
+          {!simpleOwner && <span>{property.bookCount} {property.bookCount === 1 ? 'book' : 'books'}</span>}<Icon name="chevronRight" size={16} /></div>
       </button>)}
       {extra.map(property => <button type="button" className="card property-link" key={property.id} onClick={() => openOperations(property.id)}>
         <div className="property-link-top"><span className="pilot-book-icon"><Icon name="buildings" size={18} /></span></div>
